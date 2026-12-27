@@ -155,7 +155,6 @@ export default function SignupForm({ initialEmail = "" }: { initialEmail?: strin
           id="signup-email"
           value={email}
           error={emailTaken ? "This email already has an account." : checked.email ? emailError(email) : ""}
-          errorAction={emailTaken && <Link href="/login">Sign in instead</Link>}
           onChange={(value) => {
             setEmail(value);
             setChecked((current) => ({ ...current, email: true }));
@@ -196,7 +195,15 @@ export default function SignupForm({ initialEmail = "" }: { initialEmail?: strin
         </div>
         <FieldError id="signup-terms-error" message={termsMissing ? "Agree to the terms to create your account." : ""} />
 
-        <FormError>{error}</FormError>
+        <FormError>
+          {emailTaken ? (
+            <>
+              An account with this email already exists. <Link href="/login">Sign in instead</Link>, or{" "}
+              <Link href={`/verify-email?email=${encodeURIComponent(takenEmail)}`}>get a new verification link</Link>{" "}
+              if you haven&apos;t verified your email yet.
+            </>
+          ) : error}
+        </FormError>
         <SubmitButton busy={submitting}>{submitting ? "Creating account…" : "Create account"}</SubmitButton>
         <SocialButtons label="Or sign up with" disabled={submitting || social.pending} onSelect={social.start} />
         <TrustList />

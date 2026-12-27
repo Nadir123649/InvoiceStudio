@@ -19,6 +19,10 @@ export function emailError(value: string): string {
   if (email.length > 320 || !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(email)) {
     return "Enter a valid email, like name@example.com.";
   }
+  // No Gmail inbox has other characters in its name, so a verification email could never arrive. Anything after "+" is a free tag.
+  if (/@(gmail|googlemail)\.com$/i.test(email) && !/^[a-z0-9.]+(\+[^@]*)?@/i.test(email)) {
+    return "Gmail addresses can only have letters, numbers and dots.";
+  }
   return "";
 }
 

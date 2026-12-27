@@ -159,6 +159,9 @@ function responseMessage(payload: unknown): string | undefined {
   return undefined;
 }
 
+/** Longer than the server's own limit for sending an email, so its answer arrives first. */
+const POST_TIMEOUT_MS = 45_000;
+
 async function postAuth(
   action: string,
   body: Record<string, string>,
@@ -171,7 +174,7 @@ async function postAuth(
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(body),
-      signal,
+      signal: signal ?? AbortSignal.timeout(POST_TIMEOUT_MS),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
@@ -186,7 +189,11 @@ async function postAuth(
   try {
     payload = await response.json();
   } catch {
-    throw new Error("The account service returned an unreadable response.");
+    throw new Error(
+      response.status >= 500
+        ? "The account service is not available right now. Please try again in a moment."
+        : "The account service returned an unreadable response.",
+    );
   }
 
   if (!response.ok) {
@@ -410,8 +417,10 @@ export async function socialLoginAuthUser(
     name: string | null;
     photoURL: string | null;
   },
+  { newAccountOnly = false }: { newAccountOnly?: boolean } = {},
 ): Promise<LoginResponse> {
-  const payload = await postAuth("social-login", { idToken });
+  // Sent in the address, not the body, so an API version without this option still accepts the request.
+  const payload = await postAuth(newAccountOnly ? "social-login?intent=signup" : "social-login", { idToken });
   if (
     !isRecord(payload) ||
     typeof payload.accessToken !== "string" ||

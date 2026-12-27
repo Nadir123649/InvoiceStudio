@@ -15,11 +15,10 @@ export function Heading({ title, children }: { title: string; children: ReactNod
   );
 }
 
-export function FieldError({ id, message, children }: { id: string; message: string; children?: ReactNode }) {
+export function FieldError({ id, message }: { id: string; message: string }) {
   return (
     <span id={id} className={styles.fieldError} aria-live="polite">
       {message}
-      {children && <> {children}</>}
     </span>
   );
 }
@@ -35,7 +34,7 @@ type FieldProps = {
   onChange: (value: string) => void;
 };
 
-export function EmailField({ id, value, error, onChange, errorAction }: FieldProps & { errorAction?: ReactNode }) {
+export function EmailField({ id, value, error, onChange }: FieldProps) {
   const suggestion = emailSuggestion(value);
   return (
     <div className={styles.field}>
@@ -57,7 +56,7 @@ export function EmailField({ id, value, error, onChange, errorAction }: FieldPro
           aria-describedby={`${id}-error`}
         />
       </span>
-      <FieldError id={`${id}-error`} message={error}>{errorAction}</FieldError>
+      <FieldError id={`${id}-error`} message={error} />
       {suggestion && (
         <p className={styles.hint}>
           Did you mean{" "}

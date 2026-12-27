@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { socialLoginAuthUser } from "../../lib/auth/auth-api";
-import { formatFirebaseAuthError, signInWithGithubPopup, signInWithGooglePopup } from "../../lib/auth/firebase";
+import { formatFirebaseAuthError, preparePopupSignIn, signInWithGithubPopup, signInWithGooglePopup } from "../../lib/auth/firebase";
 
 /** Google / GitHub popup sign-in. `pending` clears by itself when the user closes the popup. */
 export function useSocialAuth({
@@ -19,6 +19,10 @@ export function useSocialAuth({
   const [pending, setPending] = useState(false);
   const popupOpen = useRef(false);
   const focusTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    preparePopupSignIn();
+  }, []);
 
   useEffect(() => {
     function handleWindowFocus() {
@@ -46,15 +50,16 @@ export function useSocialAuth({
     onStart();
     popupOpen.current = true;
     setPending(true);
+    const options = { newAccountOnly: action === "sign-up" };
     try {
       if (provider === "Google") {
         const profile = await signInWithGooglePopup();
         popupClosed();
-        await socialLoginAuthUser(profile.idToken, profile);
+        await socialLoginAuthUser(profile.idToken, profile, options);
       } else {
         const idToken = await signInWithGithubPopup();
         popupClosed();
-        await socialLoginAuthUser(idToken);
+        await socialLoginAuthUser(idToken, undefined, options);
       }
       onSuccess(provider);
     } catch (error) {

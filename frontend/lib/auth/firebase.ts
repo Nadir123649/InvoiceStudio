@@ -48,10 +48,12 @@ export const githubProvider = new GithubAuthProvider();
 githubProvider.addScope("user:email");
 githubProvider.setCustomParameters({ allow_signup: "true" });
 
-// Explicitly use local storage persistence to prevent missing initial state errors
-if (typeof window !== "undefined") {
-  setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
-}
+// Start persistence setup immediately. Awaiting it inside a click handler can
+// discard the browser's transient user activation and cause popup-blocked.
+const persistenceReady =
+  typeof window !== "undefined"
+    ? setPersistence(firebaseAuth, browserLocalPersistence).catch(() => undefined)
+    : Promise.resolve(undefined);
 
 // Avoid initializing Analytics during server-side rendering, or while the address can hold a link token
 export let analytics: Analytics | null = null;
@@ -67,15 +69,26 @@ if (typeof window !== "undefined") {
     });
 }
 
+/**
+ * Loads Firebase's popup helper before the user clicks. Otherwise desktop browsers
+ * load it after the click, and on a slow connection the popup opens too late and
+ * is blocked. Firebase has no public call for this, so a missing method is ignored
+ * and a failed load is retried by the click itself.
+ */
+export function preparePopupSignIn(): void {
+  const { _popupRedirectResolver: resolver } = firebaseAuth as Auth & {
+    _popupRedirectResolver?: { _initialize?: (auth: Auth) => Promise<unknown> } | null;
+  };
+  resolver?._initialize?.(firebaseAuth).catch(() => undefined);
+}
+
 export async function signInWithGooglePopup(): Promise<{
   idToken: string;
   email: string | null;
   name: string | null;
   photoURL: string | null;
 }> {
-  if (typeof window !== "undefined") {
-    await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
-  }
+  void persistenceReady;
   const result = await signInWithPopup(firebaseAuth, googleProvider);
   return {
     idToken: await result.user.getIdToken(true),
@@ -86,9 +99,7 @@ export async function signInWithGooglePopup(): Promise<{
 }
 
 export async function signInWithGithubPopup(): Promise<string> {
-  if (typeof window !== "undefined") {
-    await setPersistence(firebaseAuth, browserLocalPersistence).catch(() => {});
-  }
+  void persistenceReady;
   const result = await signInWithPopup(firebaseAuth, githubProvider);
   return result.user.getIdToken(true);
 }
@@ -106,6 +117,9 @@ export function formatFirebaseAuthError(error: unknown, fallback: string): strin
   }
   if (msg.includes("unauthorized-domain")) {
     return "This domain is not authorized for OAuth sign-in. Please add it to Firebase Authorized Domains.";
+  }
+  if (msg.includes("popup-blocked")) {
+    return "Your browser blocked the sign-in window. Allow pop-ups for this site and try again.";
   }
   if (msg.includes("operation-not-allowed")) {
     return "This sign-in provider is not enabled in Firebase Authentication yet.";
