@@ -57,14 +57,14 @@ export function configureApp(app: INestApplication): AppConfig {
   app.use(cookieParser());
   const allowedOrigins = new Set(config.corsOrigins.filter((origin) => origin !== '*'));
   app.use(createOriginCsrfMiddleware(allowedOrigins));
-  app.use(express.json({ limit: REQUEST_BODY_LIMIT }));
   app.use((req: Request & { correlationId?: string }, res: Response, next: NextFunction) => {
     const correlationId = resolveCorrelationId(req.headers[CORRELATION_ID_HEADER]);
     req.correlationId = correlationId;
     res.setHeader('X-Correlation-Id', correlationId);
 
     const startedAt = Date.now();
-    res.on('finish', () => {
+    // 'close' also fires when the caller leaves before the response is ready.
+    res.on('close', () => {
       httpLogger.log(
         formatLogEvent({
           event: 'http_request',
@@ -72,6 +72,7 @@ export function configureApp(app: INestApplication): AppConfig {
           method: req.method,
           path: sanitizeUrlPath(req.originalUrl || req.url),
           statusCode: res.statusCode,
+          ...(res.writableFinished ? {} : { aborted: true }),
           durationMs: Date.now() - startedAt,
         }),
       );
@@ -79,6 +80,8 @@ export function configureApp(app: INestApplication): AppConfig {
 
     next();
   });
+  // After the logger, so rejected bodies are logged too.
+  app.use(express.json({ limit: REQUEST_BODY_LIMIT }));
   app.setGlobalPrefix('api');
   app.enableVersioning({
     type: VersioningType.URI,
@@ -98,7 +101,7 @@ export function configureApp(app: INestApplication): AppConfig {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-Id', 'X-CSRF-Token'],
-    exposedHeaders: ['X-Correlation-Id'],
+    exposedHeaders: ['X-Correlation-Id', 'Retry-After'],
   });
   app.useGlobalPipes(
     new ValidationPipe({

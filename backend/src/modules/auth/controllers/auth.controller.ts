@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   Res,
   UnauthorizedException,
@@ -21,6 +22,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { AuthenticatedUser } from '../../../common/guards/auth.guard';
+import { trackByEmail, trackByIpAndEmail } from '../../../common/throttler/throttle-trackers';
 import { CSRF_COOKIE_NAME } from '../../../common/middleware/origin-csrf.middleware';
 import { toPublicAuthResult } from './auth-response';
 import { AuthService, AuthResult } from '../services/auth.service';
@@ -46,7 +48,10 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({
+    default: { limit: 5, ttl: 60_000, getTracker: trackByIpAndEmail },
+    ip: { limit: 20, ttl: 60_000 },
+  })
   async register(
     @Body() dto: RegisterDto,
   ) {
@@ -56,7 +61,7 @@ export class AuthController {
   @Public()
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   verifyEmail(@Body() dto: VerificationTokenDto) {
     return this.auth.verifyEmail(dto);
   }
@@ -64,7 +69,10 @@ export class AuthController {
   @Public()
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Throttle({
+    default: { limit: 3, ttl: 600_000, getTracker: trackByEmail },
+    ip: { limit: 20, ttl: 60_000 },
+  })
   resendVerificationEmail(@Body() dto: EmailDto) {
     return this.auth.resendVerificationEmail(dto);
   }
@@ -72,7 +80,10 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Throttle({
+    default: { limit: 3, ttl: 600_000, getTracker: trackByEmail },
+    ip: { limit: 20, ttl: 60_000 },
+  })
   requestPasswordReset(@Body() dto: EmailDto) {
     return this.auth.requestPasswordReset(dto);
   }
@@ -80,7 +91,7 @@ export class AuthController {
   @Public()
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.auth.resetPassword(dto);
   }
@@ -88,7 +99,10 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({
+    default: { limit: 5, ttl: 60_000, getTracker: trackByIpAndEmail },
+    ip: { limit: 30, ttl: 60_000 },
+  })
   async login(
     @Body() dto: LoginDto,
     @Req() request: Request,
@@ -102,13 +116,16 @@ export class AuthController {
   @Public()
   @Post('social-login')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async socialLogin(
     @Body() dto: FirebaseSocialLoginDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
+    @Query('intent') intent?: string,
   ) {
-    const result = await this.auth.socialLogin(dto, this.requestMetadata(request));
+    const result = await this.auth.socialLogin(dto, this.requestMetadata(request), {
+      newAccountOnly: intent === 'signup',
+    });
     this.setRefreshCookie(response, result);
     return this.publicResult(result);
   }
@@ -130,7 +147,8 @@ export class AuthController {
   @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  // Every page load refreshes the session, often from one address shared by many users.
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async refresh(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,

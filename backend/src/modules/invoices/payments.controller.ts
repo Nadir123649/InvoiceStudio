@@ -1,6 +1,7 @@
 import { Body, Controller, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { trackByIpAndPublicToken } from '../../common/throttler/throttle-trackers';
 import { Public } from '../../common/decorators/public.decorator';
 import { InvoicePaymentsService } from './invoice-payments.service';
 
@@ -13,7 +14,7 @@ export class PaymentsController {
   @Public()
   @Post('public/invoices/:token/pay')
   @HttpCode(200)
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 10, ttl: 60_000, getTracker: trackByIpAndPublicToken } })
   createCheckout(@Param('token') token: string) {
     return this.payments.createCheckout(token);
   }

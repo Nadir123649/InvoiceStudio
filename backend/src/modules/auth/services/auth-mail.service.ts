@@ -12,6 +12,13 @@ import { formatLogEvent } from '../../../common/logging/log-redaction';
 import { PrismaService } from '../../../database/prisma.service';
 import { decryptSmtpPassword } from '../../../common/crypto/smtp-credentials';
 
+/** Without these a stuck mail server holds the caller's request open for minutes. */
+const SMTP_TIMEOUTS = {
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 20_000,
+};
+
 @Injectable()
 export class AuthMailService {
   private readonly logger = new Logger(AuthMailService.name);
@@ -170,6 +177,7 @@ export class AuthMailService {
         this.transporter = nodemailer.createTransport({
           service: 'gmail',
           auth,
+          ...SMTP_TIMEOUTS,
         });
       } else {
         this.transporter = nodemailer.createTransport({
@@ -177,6 +185,7 @@ export class AuthMailService {
           port: this.config.mailPort,
           secure: this.config.mailSecure,
           ...(auth ? { auth } : {}),
+          ...SMTP_TIMEOUTS,
         });
       }
     }
@@ -205,6 +214,7 @@ export class AuthMailService {
       host: settings.host,
       port: settings.port,
       secure: settings.secure,
+      ...SMTP_TIMEOUTS,
       auth: {
         user: settings.authUser,
         pass: decryptSmtpPassword(settings, this.config.smtpEncryptionKey),

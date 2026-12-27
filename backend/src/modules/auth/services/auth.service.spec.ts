@@ -376,6 +376,7 @@ describe('AuthService', () => {
       const argon2 = require('argon2') as { verify: jest.Mock };
       argon2.verify.mockResolvedValueOnce(false);
       mockPrisma.user.findUnique.mockResolvedValue(makeUser());
+      mockPrisma.user.update.mockResolvedValue({ failedLoginAttempts: 1 });
 
       service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
 
@@ -479,6 +480,24 @@ describe('AuthService', () => {
       await expect(
         service.socialLogin({ idToken: 'token' } as any, request),
       ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('rejects signup when the email already has an account, without signing in', async () => {
+      mockDecodedToken({
+        email: 'test@example.com',
+        email_verified: true,
+        name: 'Test User',
+        firebase: { sign_in_provider: 'google.com' },
+      });
+      mockPrisma.user.findUnique.mockResolvedValue(makeUser());
+      mockPrisma.session.create.mockClear();
+
+      service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
+
+      await expect(
+        service.socialLogin({ idToken: 'token' } as any, request, { newAccountOnly: true }),
+      ).rejects.toThrow(ConflictException);
+      expect(mockPrisma.session.create).not.toHaveBeenCalled();
     });
 
     it('on unverified existing account: verifies, replaces password, revokes sessions', async () => {
@@ -682,7 +701,7 @@ describe('AuthService', () => {
       const argon2 = require('argon2') as { verify: jest.Mock };
       argon2.verify.mockResolvedValueOnce(false);
       mockPrisma.user.findUnique.mockResolvedValue(makeUser({ failedLoginAttempts: 4 }));
-      mockPrisma.user.update.mockResolvedValue({});
+      mockPrisma.user.update.mockResolvedValue({ failedLoginAttempts: 5 });
 
       service = new AuthService(mockPrisma as any, mockJwt as any, mockConfigNoMail as any, mockMail as any);
 
@@ -691,14 +710,12 @@ describe('AuthService', () => {
       ).rejects.toThrow(UnauthorizedException);
 
       expect(mockPrisma.user.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'user-1' },
-          data: expect.objectContaining({
-            failedLoginAttempts: 5,
-            lockedUntil: expect.any(Date),
-          }),
-        }),
+        expect.objectContaining({ data: { failedLoginAttempts: { increment: 1 } } }),
       );
+      expect(mockPrisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { lockedUntil: expect.any(Date) },
+      });
 
       mockPrisma.user.findUnique.mockResolvedValue(
         makeUser({ failedLoginAttempts: 5, lockedUntil: new Date(Date.now() + 60_000) }),

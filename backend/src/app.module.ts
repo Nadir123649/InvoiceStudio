@@ -6,6 +6,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import Redis from 'ioredis';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { RedisThrottlerStorage } from './common/throttler/redis-throttler.storage';
+import { trackByIp } from './common/throttler/throttle-trackers';
 import { AuthGuard } from './common/guards/auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { AppConfig, validateEnvironment } from './config/configuration';
@@ -47,7 +48,11 @@ import { TenantRlsInterceptor } from './database/tenant-rls.interceptor';
       imports: [ConfigurationModule],
       inject: [AppConfig],
       useFactory: (config: AppConfig) => {
-        const throttlers = [{ ttl: 60_000, limit: 120 }];
+        const throttlers = [
+          { ttl: 60_000, limit: 120 },
+          // A ceiling per address, on top of the per-user or per-email limits.
+          { name: 'ip', ttl: 60_000, limit: 600, getTracker: trackByIp, setHeaders: false },
+        ];
         if (!config.redisUrl) {
           if (config.isProduction) {
             throw new Error('Production rate limiting requires REDIS_URL');

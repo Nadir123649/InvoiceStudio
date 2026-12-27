@@ -1,11 +1,13 @@
 import { CanActivate, ExecutionContext, INestApplication } from '@nestjs/common';
 import { APP_GUARD, Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { JwtModule, JwtService } from '@nestjs/jwt';
 import { ThrottlerModule } from '@nestjs/throttler';
 import request from 'supertest';
 import { configureApp } from '../src/app-setup';
 import { IS_PUBLIC_KEY } from '../src/common/constants/auth.constants';
 import { AppThrottlerGuard } from '../src/common/guards/app-throttler.guard';
+import { trackByIp } from '../src/common/throttler/throttle-trackers';
 import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { AppConfig } from '../src/config/configuration';
 import { AuthController } from '../src/modules/auth/controllers/auth.controller';
@@ -62,11 +64,13 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
 
     const moduleRef = await Test.createTestingModule({
       imports: [
+        JwtModule.register({ secret: 'test-secret' }),
         ThrottlerModule.forRoot([
           {
             ttl: 60_000,
             limit: 120,
           },
+          { name: 'ip', ttl: 60_000, limit: 600, getTracker: trackByIp, setHeaders: false },
         ]),
       ],
       controllers: [AuthController, InvoicesController, PublicInvoicesController],
@@ -81,6 +85,7 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
             corsOrigins: ['http://localhost:3000'],
             refreshCookieName: 'invoice_studio_refresh',
             refreshTokenTtlDays: 7,
+            trustedProxies: ['loopback'],
           },
         },
         { provide: APP_GUARD, useClass: AppThrottlerGuard },
@@ -165,7 +170,7 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
     expect(loginAllowed.status).toBe(200);
   });
 
-  it('enforces 10/60s on POST /api/v1/auth/refresh', async () => {
+  it('enforces 120/60s on POST /api/v1/auth/refresh', async () => {
     const csrf = await request(app.getHttpServer())
       .get('/api/v1/auth/csrf-token')
       .set('Origin', 'http://localhost:3000');
@@ -177,7 +182,7 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
       ?.split(';')[0];
     expect(csrfCookie).toBeTruthy();
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 120; i++) {
       const res = await request(app.getHttpServer())
         .post('/api/v1/auth/refresh')
         .set('Origin', 'http://localhost:3000')
@@ -194,6 +199,62 @@ describe('Advanced Security — All 5 Rate-Limited Endpoints', () => {
       .set('Cookie', ['invoice_studio_refresh=valid-cookie', csrfCookie!])
       .set('X-CSRF-Token', csrf.body.csrfToken);
     expect(blocked.status).toBe(429);
+  });
+
+  const login = (ip: string, email: string) => request(app.getHttpServer())
+    .post('/api/v1/auth/login')
+    .set('X-Forwarded-For', ip)
+    .send({ email, password: 'StrongPassword!123' });
+
+  it('does not let one person use up the login attempts of others behind the same address', async () => {
+    for (let i = 0; i < 5; i++) await login('198.51.100.20', 'first@example.com');
+    const blocked = await login('198.51.100.20', ' FIRST@example.com ');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('60');
+    expect(blocked.body.message).toBe('Too many requests. Please wait 60 seconds and try again.');
+    expect((await login('198.51.100.20', 'second@example.com')).status).toBe(200);
+  });
+
+  it('caps one address that tries many different emails', async () => {
+    for (let i = 0; i < 30; i++) {
+      expect((await login('198.51.100.21', `user${i}@example.com`)).status).toBe(200);
+    }
+    const blocked = await login('198.51.100.21', 'user30@example.com');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('60');
+  });
+
+  it('counts IPv6 callers per network', async () => {
+    for (let i = 0; i < 5; i++) await login(`2001:db8:1:1::${i + 1}`, 'v6@example.com');
+    expect((await login('2001:db8:1:1::99', 'v6@example.com')).status).toBe(429);
+  });
+
+  it('stops flooding one mailbox from many addresses', async () => {
+    const forgot = (ip: string) => request(app.getHttpServer())
+      .post('/api/v1/auth/forgot-password')
+      .set('X-Forwarded-For', ip)
+      .send({ email: 'victim@example.com' });
+    for (let i = 0; i < 3; i++) expect((await forgot(`198.51.100.${30 + i}`)).status).toBe(200);
+    const blocked = await forgot('198.51.100.40');
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.message).toContain('10 minutes');
+  });
+
+  it('counts signed-in requests per user, and forged tokens per address', async () => {
+    const forward = (token: string) => request(app.getHttpServer())
+      .post(`/api/v1/invoices/${INVOICE_ID}/forward`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Forwarded-For', '198.51.100.50')
+      .send({ to: 'client@example.com' });
+    const jwt = new JwtService({ secret: 'test-secret' });
+    const [first, second] = [jwt.sign({ sub: 'user-a' }), jwt.sign({ sub: 'user-b' })];
+    for (let i = 0; i < 10; i++) expect((await forward(first)).status).toBe(403);
+    expect((await forward(first)).status).toBe(429);
+    expect((await forward(second)).status).toBe(403);
+
+    const forger = new JwtService({ secret: 'wrong-secret' });
+    for (let i = 0; i < 10; i++) await forward(forger.sign({ sub: `fake-${i}` }));
+    expect((await forward(forger.sign({ sub: 'fake-10' }))).status).toBe(429);
   });
 
   it('prevents bypassing limits via spoofed proxy/client headers', async () => {

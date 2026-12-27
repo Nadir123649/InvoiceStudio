@@ -424,19 +424,25 @@ export class AuthService {
 
     if (!user || !user.passwordHash || user.status !== UserStatus.ACTIVE || !passwordMatches) {
       if (user && user.status === UserStatus.ACTIVE && !passwordMatches) {
-        const baseAttempts =
-          user.lockedUntil && user.lockedUntil <= now ? 0 : (user.failedLoginAttempts ?? 0);
-        const nextAttempts = baseAttempts + 1;
-        await this.prisma.user.update({
+        if (user.lockedUntil) {
+          // An earlier lock has run out: start counting again.
+          await this.prisma.user.updateMany({
+            where: { id: user.id, lockedUntil: { lte: now } },
+            data: { failedLoginAttempts: 0, lockedUntil: null },
+          });
+        }
+        // Counted by the database, so guesses sent at the same moment all count.
+        const { failedLoginAttempts } = await this.prisma.user.update({
           where: { id: user.id },
-          data: {
-            failedLoginAttempts: nextAttempts,
-            lockedUntil:
-              nextAttempts >= MAX_FAILED_LOGIN_ATTEMPTS
-                ? new Date(now.getTime() + ACCOUNT_LOCKOUT_MS)
-                : null,
-          },
+          data: { failedLoginAttempts: { increment: 1 } },
+          select: { failedLoginAttempts: true },
         });
+        if (failedLoginAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+          await this.prisma.user.update({
+            where: { id: user.id },
+            data: { lockedUntil: new Date(now.getTime() + ACCOUNT_LOCKOUT_MS) },
+          });
+        }
       }
       throw new UnauthorizedException('Invalid email or password');
     }
@@ -472,6 +478,7 @@ export class AuthService {
   async socialLogin(
     dto: FirebaseSocialLoginDto,
     request: { ip?: string; userAgent?: string },
+    options: { newAccountOnly?: boolean } = {},
   ): Promise<AuthResult> {
     const firebaseProjectId = this.config.firebaseProjectId;
     const firebaseAppName = `invoice-social-auth-${firebaseProjectId}`;
@@ -532,6 +539,10 @@ export class AuthService {
         emailVerifiedAt: true,
       },
     });
+    // The signup page must not silently sign in to an account that already exists.
+    if (existingUser && options.newAccountOnly) {
+      throw new ConflictException('An account with this email already exists');
+    }
     type SocialUser = NonNullable<typeof existingUser> & {
       memberships: { organizationId: string }[];
     };
