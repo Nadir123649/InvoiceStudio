@@ -1,5 +1,5 @@
 import { F, N } from '../data/templates';
-import { due, formatMoney, sums } from '../lib/invoice';
+import { SAMPLE, due, formatMoney, sums } from '../lib/invoice';
 
 /* ---------- papers on 2D canvas, 400 x 566 units. The same drawing feeds the 3D invoice, the cards and the live preview ---------- */
 export var PW = 400,
@@ -23,7 +23,19 @@ function tx(c, s, x, y, z, w, col, al, mw, fam) {
   }
   c.fillText(s, x, y);
 }
-export function front(cv, i, W, d) {
+/* the logo shape filled with one colour */
+function tinted(logo, col) {
+  var o = document.createElement('canvas');
+  o.width = 260;
+  o.height = 170;
+  var q = o.getContext('2d');
+  q.drawImage(logo, 0, 0, 260, 170);
+  q.globalCompositeOperation = 'source-in';
+  q.fillStyle = col;
+  q.fillRect(0, 0, 260, 170);
+  return o;
+}
+export function front(cv, i, W, d, logo) {
   var money = function (n) {
     return formatMoney(n, d.currency);
   };
@@ -120,7 +132,10 @@ export function front(cv, i, W, d) {
   var L = 26,
     Rr = 374,
     by = h - (i === 0 ? 48 : i === 2 ? 46 : i === 4 ? 34 : 20);
-  tx(c, d.business, L, 44, 25, 700, t.hc, 'left', i === 3 ? 230 : 300, 'Aclonica, Georgia, serif');
+  /* our logo goes with our own name only, never with the name a visitor types */
+  var lw = d.business === SAMPLE && logo.width ? 38 : 0;
+  if (lw) c.drawImage(tinted(logo, t.hc), L, 25, 30, 19.6);
+  tx(c, d.business, L + lw, 44, 25, 700, t.hc, 'left', (i === 3 ? 230 : 300) - lw, 'Aclonica, Georgia, serif');
   tx(c, 'Invoice', L, by, 30, 400, t.hc, 'left', 0, 'Aclonica, Georgia, serif');
   tx(c, 'INV-0042', Rr, by, 11, 700, t.nc, 'right');
   var y = h + 28;
@@ -213,15 +228,5 @@ export function back(cv, i, W, logo) {
     x += w + 1.5 + (k % 3);
   }
   tx(c, '0 042 2026 ' + (i + 1), 44, 522, 10, 500, '#1c1916');
-  if (logo.width) {
-    var o = document.createElement('canvas');
-    o.width = 260;
-    o.height = 170;
-    var q = o.getContext('2d');
-    q.drawImage(logo, 0, 0, 260, 170);
-    q.globalCompositeOperation = 'source-in';
-    q.fillStyle = t.sw;
-    q.fillRect(0, 0, 260, 170);
-    c.drawImage(o, 268, 458, 90, 59);
-  }
+  if (logo.width) c.drawImage(tinted(logo, t.sw), 268, 458, 90, 59);
 }

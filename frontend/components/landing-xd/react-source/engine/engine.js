@@ -437,7 +437,7 @@ export function createEngine(invoice, emit) {
   function drawLive() {
     var i = Math.max(0, shown),
       w = Math.round(Math.min(1100, ($('sheet').clientWidth || 400) * Math.min(2, devicePixelRatio || 1) * 1.15));
-    front(live, i, w, d);
+    front(live, i, w, d, logo);
   }
   function redraw() {
     queue = [0, 1, -1, 2, -2].map(function (k) {
@@ -447,7 +447,7 @@ export function createEngine(invoice, emit) {
   }
   function redrawOne() {
     var i = queue.shift();
-    front(fr[i], i, TEX, d);
+    front(fr[i], i, TEX, d, logo);
     if (renderer) renderer.updateFront(i);
     cardArt(i);
   }
@@ -559,17 +559,45 @@ export function createEngine(invoice, emit) {
   var sTo = scrollY,
     sCur = scrollY,
     gliding = false,
-    tour = null;
+    tour = null,
+    /* a nav click is one trip. Up: the paper keeps its side. Down: it rolls through section 2 in step with the scroll */
+    roll = null,
+    face = 0,
+    along = 0,
+    spin = 0,
+    spinTo = 0,
+    quiet = 0;
+  /* a roll that was cut short hands its angle back to the step on screen */
+  function endRoll() {
+    if (!roll) return;
+    roll = null;
+    var to = ST[step][2];
+    ang = face - spin;
+    ang -= Math.round((ang - to) / 360) * 360;
+    flip = { a: ang, b: to, t0: now, d: 720 };
+  }
+  /* on the way up, the stretch of section 2 where the pinned page stands still counts for a fifth of its length */
+  var STILL = 0.2;
+  function pack(y, s) {
+    return y - (1 - STILL) * clamp(y - s.top, 0, s.len);
+  }
+  function unpack(v, s) {
+    var o = v - s.top;
+    return o <= 0 ? v : o < s.len * STILL ? s.top + o / STILL : v + (1 - STILL) * s.len;
+  }
+  function SINE(t) {
+    return (1 - Math.cos(Math.PI * t)) / 2;
+  }
   function maxY() {
     return root.scrollHeight - vh;
   }
-  function glideTo(y, dur) {
+  function glideTo(y, dur, ease) {
     y = clamp(y, 0, maxY());
     if (calm) {
       scrollTo(0, y);
       return;
     }
-    tour = { a: scrollY, b: y, t0: now, d: dur || clamp(Math.abs(y - scrollY) * 0.55, 700, 1800) };
+    tour = { a: scrollY, b: y, t0: now, d: dur || clamp(Math.abs(y - scrollY) * 0.55, 700, 1800), ease: ease || IO };
     gliding = false;
   }
   function native() {
@@ -583,6 +611,8 @@ export function createEngine(invoice, emit) {
       if (e.ctrlKey || calm || body.classList.contains('locked') || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       if (touch) return;
       e.preventDefault();
+      /* leftover wheel momentum must not cancel the trip that was just clicked */
+      if (tour && tour.nav >= 0 && now - tour.t0 < 300) return;
       tour = null;
       if (!gliding) {
         sTo = sCur = scrollY;
@@ -685,8 +715,20 @@ export function createEngine(invoice, emit) {
     view.rows = d.items.length;
     if (tour) {
       var q = clamp((t - tour.t0) / tour.d);
-      scrollTo(0, mix(tour.a, tour.b, IO(q)));
-      if (q >= 1) tour = null;
+      scrollTo(0, tour.still ? unpack(mix(tour.va, tour.vb, tour.ease(q)), tour.still) : mix(tour.a, tour.b, tour.ease(q)));
+      if (q >= 1) {
+        if (tour.nav >= 0) {
+          quiet = 0;
+          touched = t;
+          if (tour.nav > 1) {
+            roll = null;
+            setStep(3, true);
+            ang = ST[3][2];
+            flip = null;
+          }
+        }
+        tour = null;
+      }
     } else if (gliding) {
       sCur += (sTo - sCur) * (1 - Math.exp(-dt / 120));
       if (Math.abs(sTo - sCur) < 0.5) {
@@ -698,7 +740,9 @@ export function createEngine(invoice, emit) {
     var y = scrollY,
       vs = (y - prevY) / Math.max(dt, 1);
     prevY = y;
-    sv += (clamp(vs, -4, 4) - sv) * (1 - Math.exp(-dt / 110)); /* smoothed scroll speed bends the paper */
+    var trip = tour && tour.nav >= 0;
+    quiet += ((trip && !tour.down ? 1 : 0) - quiet) * (1 - Math.exp(-dt / 120));
+    sv += (clamp(vs, -4, 4) * (trip ? (tour.down ? 0.6 : 0.3) : 1) - sv) * (1 - Math.exp(-dt / 110)); /* smoothed scroll speed bends the paper */
     var pp = pos;
     if (tw) {
       q = clamp((t - tw.t0) / tw.d);
@@ -710,7 +754,7 @@ export function createEngine(invoice, emit) {
       if (q >= 1) tw = null;
     }
     dv += (((pos - pp) / Math.max(dt, 1)) * 260 - dv) * (1 - Math.exp(-dt / 90));
-    if (autoOn && entered && !drag && !tw && !document.hidden && y < vh * 0.4 && t - touched > 3200) goTo(Math.round(target) + 1);
+    if (autoOn && entered && !trip && !drag && !tw && !document.hidden && y < vh * 0.4 && t - touched > 3200) goTo(Math.round(target) + 1);
     if (queue.length) redrawOne();
     var it = RI.getBoundingClientRect(),
       st = RS.getBoundingClientRect().top,
@@ -722,9 +766,16 @@ export function createEngine(invoice, emit) {
       p1 = clamp(1 - it.top / vh),
       p3 = clamp((vh - st) / (0.7 * vh)),
       p4 = clamp((vh - gt) / (0.86 * vh));
-    navTo(gt < vh * 0.35 ? 3 : st < vh * 0.35 ? 2 : it.top < vh * 0.35 ? 1 : 0, gt < 40 ? 'dark' : st < vh * 0.1 ? 'light' : '');
+    spin = calm ? 0 : mix(720 * q2, spinTo, quiet);
+    navTo(trip ? tour.nav : gt < vh * 0.35 ? 3 : st < vh * 0.35 ? 2 : it.top < vh * 0.35 ? 1 : 0, gt < 40 ? 'dark' : st < vh * 0.1 ? 'light' : '');
     if (step < 0) setStep(0, true);
-    if (p1 > 0.3) setStep(Math.floor(Math.min(p, 0.759) / 0.19));
+    along = p;
+    if (roll && tour !== roll.tour) endRoll();
+    if (p1 > 0.3 && (!trip || roll)) setStep(Math.floor(Math.min(p, 0.759) / 0.19));
+    if (roll) {
+      flip = null;
+      face = mix(roll.a, roll.b, SINE(clamp((p - roll.p) / (1 - roll.p))));
+    }
     if (flip) {
       q = clamp((t - flip.t0) / flip.d);
       ang = mix(flip.a, flip.b, -(Math.cos(Math.PI * q) - 1) / 2);
@@ -741,7 +792,7 @@ export function createEngine(invoice, emit) {
       num.parentNode.style.opacity = fo;
       drk.style.opacity = clamp(q2 * 3.5) * 0.5;
     }
-    if (on && q2 > 0 && q2 < 1 && !calm) {
+    if (on && q2 > 0 && q2 < 1 && !calm && !(trip && !tour.down)) {
       stormOn = true;
       var Rm = 0.55 * Math.hypot(vw, vh),
         bs = 0.095 * Math.min(vw, vh);
@@ -863,7 +914,7 @@ export function createEngine(invoice, emit) {
         S = A;
       S.pr = calm ? 1 : clamp((t - printAt) / 1000);
       var e1 = IO(p1),
-        ry = ang + (calm ? 0 : 720 * q2);
+        ry = roll ? face : ang + spin;
       if (p1 > 0) {
         var B = box(inB);
         B = {
@@ -921,7 +972,7 @@ export function createEngine(invoice, emit) {
         }
         if (p4 > 0) {
           var G = box(sheet);
-          G = { x: G.x, y: G.y, h: G.h, rz: 0, ry: flat + 360, rx: 0, z: 0, op: 1, sh: 0.5, bx: 0, by: 0, fl: 0 };
+          G = { x: G.x, y: G.y, h: G.h, rz: 0, ry: flat + 360 * (1 - quiet), rx: 0, z: 0, op: 1, sh: 0.5, bx: 0, by: 0, fl: 0 };
           var e4 = IO(p4),
             arcU = Math.sin(Math.PI * e4);
           S = lerpS(S, G, e4);
@@ -1008,7 +1059,7 @@ export function createEngine(invoice, emit) {
   scrollTo(0, 0);
   var lg = new Promise(function (r) {
     logo.onload = logo.onerror = r;
-    logo.src = logoUrl;
+    logo.src = logoUrl.src || logoUrl;
   });
   Promise.race([
     Promise.all([
@@ -1023,7 +1074,7 @@ export function createEngine(invoice, emit) {
   ]).then(function () {
     if (dead) return;
     for (var i = 0; i < N; i++) {
-      front(fr[i], i, TEX, d);
+      front(fr[i], i, TEX, d, logo);
       back(bk[i], i, TEX, logo);
     }
     try {
@@ -1079,8 +1130,40 @@ export function createEngine(invoice, emit) {
       glideTo(scrollY + r.top + (r.height - vh) * (0.19 * i + 0.095));
     },
     goToSection: function (id) {
-      var t = $(id).getBoundingClientRect().top + scrollY;
-      glideTo(t + (id === 'inside' ? 2 : 0));
+      var y = $(id).getBoundingClientRect().top + scrollY + (id === 'inside' ? 2 : 0),
+        n = ['flavors', 'inside', 'shop', 'range'].indexOf(id),
+        down = y > scrollY + 1;
+      endRoll();
+      var ir = RI.getBoundingClientRect(),
+        still = { top: ir.top + scrollY, len: 0.76 * (ir.height - vh) },
+        up = pack(scrollY, still) - pack(y, still);
+      glideTo(y, down ? clamp(700 + (y - scrollY) * 0.5, 1000, 3800) : clamp(700 + up * 0.35, 1000, 2800), SINE);
+      if (!tour) return;
+      if (!down) {
+        tour.still = still;
+        tour.va = pack(tour.a, still);
+        tour.vb = pack(tour.b, still);
+      }
+      tour.nav = n;
+      tour.down = down;
+      if (down) {
+        if (n > 1 && along < 1) {
+          var from = ang + spin;
+          flip = null;
+          face = from;
+          roll = { tour: tour, a: from, b: Math.ceil((from + 180) / 360) * 360 + (along < 0.5 ? 360 : 0), p: along };
+        }
+        return;
+      }
+      spinTo = Math.round(spin / 360) * 360;
+      /* from a resting position the paper can go quiet at once; mid-turn it eases there */
+      var rt = RR.getBoundingClientRect().top;
+      if (Math.abs(spin - spinTo) < 1 && (rt >= vh || rt <= vh * 0.14)) quiet = 1;
+      /* at most one turn to the destination's side, not one per step passed */
+      if (n < 2 && step > 0) {
+        ang -= Math.round((ang - ST[0][2]) / 360) * 360;
+        setStep(0, RS.getBoundingClientRect().top < vh);
+      }
     },
     toMaker: toMaker,
     tiltCard: function (i, x, y) {
