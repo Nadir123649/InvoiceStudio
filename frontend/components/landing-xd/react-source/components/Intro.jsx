@@ -3,7 +3,7 @@ export default function Intro({ done }) {
     <div id="intro" className={done ? 'off' : undefined} aria-hidden="true">
       <div className="stamp">
         <i className="mark" />
-        Invoice XD
+        <span className="brand-wordmark">Invoice XD</span>
       </div>
     </div>
   );
