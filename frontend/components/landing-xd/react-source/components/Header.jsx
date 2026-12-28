@@ -24,7 +24,15 @@ export default function Header({ nav, made, onNavigate }) {
 
   return (
     <header className={nav.theme ? `nav ${nav.theme}` : 'nav'} id="nav">
-      <a className="brand" href="https://www.invoicexd.com/" aria-label="Invoice XD home">
+      <a
+        className="brand"
+        href="#flavors"
+        aria-label="Invoice XD home"
+        onClick={(event) => {
+          event.preventDefault();
+          onNavigate('flavors');
+        }}
+      >
         <i className="mark" />
         <span>Invoice XD</span>
       </a>
