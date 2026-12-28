@@ -15,7 +15,10 @@ export default function Header({ nav, made, onNavigate }) {
   const active = useRef(-1);
   const measure = () => {
     const a = links.current[active.current];
-    if (a) setHighlight({ left: a.offsetLeft, width: a.offsetWidth });
+    if (!a) return;
+    /* leave the gap out of the position: the stylesheet adds it back while the gap itself is animating */
+    const gap = parseFloat(getComputedStyle(a.parentElement).columnGap) || 0;
+    setHighlight({ '--l': a.offsetLeft - active.current * gap, '--i': active.current, width: a.offsetWidth });
   };
 
   useLayoutEffect(() => {
@@ -27,7 +30,6 @@ export default function Header({ nav, made, onNavigate }) {
   useEffect(() => {
     const ro = new ResizeObserver(measure);
     links.current.forEach((a) => ro.observe(a));
-    ro.observe(links.current[0].parentElement);
     return () => ro.disconnect();
   }, []);
 

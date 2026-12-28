@@ -20,36 +20,41 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 
 
 /* ---------- nav ---------- */
-.xd-reference .nav{position:fixed;left:0;right:0;top:0;z-index:80;height:58px;padding:0 calc(40*var(--n));display:flex;align-items:center;justify-content:space-between;pointer-events:none;transition:color .4s}
+.xd-reference .nav{position:fixed;left:0;right:0;top:0;z-index:80;height:calc(94*var(--n));min-height:66px;padding:0 calc(37*var(--n)) 0 calc(42*var(--n));display:flex;align-items:center;justify-content:space-between;pointer-events:none;--glide:.65s cubic-bezier(.4,0,.2,1);transition:color .4s,height var(--glide),min-height var(--glide)}
 .xd-reference .nav>*{pointer-events:auto}
 .xd-reference .brand{display:flex;align-items:center;gap:10px;font:400 21px/1 var(--display);white-space:nowrap}
 .xd-reference .brand .mark{width:38px;height:25px;background:#000}
-.xd-reference .pill{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:calc(14*var(--n));padding:5px 0}
-.xd-reference .pill a{position:relative;z-index:1;padding:0 calc(17*var(--n));height:36px;display:grid;place-items:center;font-size:14.5px;font-weight:500;border-radius:99px;white-space:nowrap}
-.xd-reference .pill a.act{font-weight:600}
-.xd-reference .pill .hl{display:none;position:absolute;top:5px;height:36px;border-radius:99px;background:linear-gradient(#fff,#f3f1ee 55%,#fff);box-shadow:inset 0 1px 1px #fff,inset 0 -3px 5px rgba(60,44,30,.12),0 1px 2px rgba(40,28,20,.16),0 6px 12px -4px rgba(40,28,20,.32);left:0;width:0;transition:left .5s var(--ease),width .5s var(--ease)}
+.xd-reference .pill{--g:0px;position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:var(--g);padding:5px;border-radius:99px;border:1.5px solid rgba(255,255,255,.85);background:rgba(255,255,255,.2);transition:border-color .4s,background .4s,gap var(--glide)}
+.xd-reference .pill a{position:relative;z-index:1;padding:0 17px;height:36px;display:grid;place-items:center;font-size:14.5px;font-weight:500;border-radius:99px;white-space:nowrap;transition:color .4s}
+.xd-reference .pill a.act{font-weight:600;color:var(--ink)}
+/* --l is where the active link would sit with no gap and --i its index, so the highlight glides together with the gap and never leaves its link */
+.xd-reference .pill .hl{--l:0;--i:0;position:absolute;top:5px;height:36px;border-radius:99px;background:#fff;left:calc(var(--l)*1px + var(--i)*var(--g));width:0;transition:left var(--glide),width var(--glide)}
+.xd-reference .nav.light .pill{border-color:rgba(28,25,22,.16);background:rgba(255,255,255,.55)}
 .xd-reference .nav.dark{color:var(--cream)}
 .xd-reference .nav.dark .brand .mark{background:currentColor}
-/* glass bar, flush with the top and sides of the screen. The layers sit behind the bar: on the bar itself they would trap the fixed mobile menu.
-   ::before is the glass: its rim, inner shade and shadow. The backdrop is averaged so widely that no smeared shapes show.
-   ::after is the light caught along the top left and the bottom right */
-.xd-reference .nav::before,.xd-reference .nav::after{content:"";position:absolute;z-index:-1;pointer-events:none}
-.xd-reference .nav::before{inset:0;border-bottom:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.16);box-shadow:inset 0 7px 10px -4px rgba(40,28,20,.26),inset 0 -6px 9px -5px rgba(255,255,255,.3),0 1px 1px rgba(40,28,20,.3),0 8px 24px rgba(40,28,20,.2);-webkit-backdrop-filter:blur(80px);backdrop-filter:blur(80px)}
+/* the dark section swaps the open bar for a glass one, flush with the top and sides of the screen. Its layers sit behind the bar: on the bar itself they would trap the fixed mobile menu.
+   ::before is the glass: its rim, inner shade and shadow. ::after is the light caught along the top left and the bottom right */
+.xd-reference .nav::before,.xd-reference .nav::after{content:"";position:absolute;z-index:-1;pointer-events:none;opacity:0;transition:opacity .4s}
+.xd-reference .nav::before{inset:0;border-bottom:1px solid rgba(255,255,255,.3);background:rgba(38,33,29,.84);box-shadow:inset 0 7px 10px -4px rgba(0,0,0,.5),inset 0 -6px 9px -5px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(80px);backdrop-filter:blur(80px)}
 .xd-reference .nav::after{inset:5px 0 4px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff 1.5%,#fff 14%,rgba(255,255,255,0) 68%) 0 0/100% 3px no-repeat,linear-gradient(270deg,rgba(255,255,255,0),#fff 1.5%,rgba(255,255,255,.85) 14%,rgba(255,255,255,0) 68%) 0 100%/100% 3px no-repeat;filter:blur(.5px)}
-.xd-reference .nav.light::before{background:rgba(250,247,243,.72);border-color:#fff}
-.xd-reference .nav.dark::before{background:rgba(38,33,29,.84);border-color:rgba(255,255,255,.3);box-shadow:inset 0 7px 10px -4px rgba(0,0,0,.5),inset 0 -6px 9px -5px rgba(255,255,255,.14),0 8px 24px rgba(0,0,0,.4)}
+.xd-reference .nav.dark::before{opacity:1}
 .xd-reference .nav.dark::after{opacity:.55}
+@media(min-width:820px){
+  .xd-reference .nav.dark{height:58px;min-height:58px}
+  .xd-reference .nav.dark .pill{--g:calc(14*var(--n));border-color:transparent;background:transparent}
+}
 .xd-reference .rt{display:flex;align-items:center;gap:9px}
-.xd-reference .login{height:40px;padding:0 14px;border-radius:99px;white-space:nowrap;display:grid;place-items:center;font-size:14.5px;font-weight:600;transition:transform .25s var(--ease),background .4s,color .4s,border-color .4s}
+.xd-reference .login{height:39px;padding:0 20px;border-radius:99px;border:1.5px solid currentColor;display:grid;place-items:center;white-space:nowrap;font-size:14.5px;font-weight:600;transition:transform .25s var(--ease),background .4s,color .4s,border-color .4s}
 .xd-reference .login:hover{transform:scale(1.05);background:rgba(255,255,255,.16)}
+.xd-reference .nav.dark .login{border-color:transparent}
 .xd-reference .tray{position:relative;width:46px;height:39px;border-radius:99px;border:1.5px solid currentColor;display:grid;place-items:center}
 .xd-reference .tray svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .xd-reference .badge{position:absolute;right:-5px;top:-7px;min-width:20px;height:20px;border-radius:10px;padding:0 5px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:700;display:grid;place-items:center;transform:scale(0);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
 .xd-reference .nav.dark .badge{background:var(--gold);color:var(--ink)}
 .xd-reference .badge.on{transform:none}
-.xd-reference .start{height:40px;padding:0 22px;border-radius:99px;white-space:nowrap;box-shadow:inset 0 1px 1px rgba(255,255,255,.5),inset 0 10px 12px -8px rgba(255,255,255,.28),0 5px 10px -4px rgba(40,28,20,.45);background:var(--ink);color:#fff;display:grid;place-items:center;font-size:14.5px;font-weight:600;transition:transform .25s var(--ease),background .4s,color .4s}
+.xd-reference .start{height:39px;padding:0 20px;border-radius:99px;background:var(--ink);color:#fff;display:grid;place-items:center;white-space:nowrap;font-size:14.5px;font-weight:600;transition:transform .25s var(--ease),background .4s,color .4s}
 .xd-reference .start:hover{transform:scale(1.05)}
-.xd-reference .nav.dark .start{background:var(--gold);color:var(--ink)}
+.xd-reference .nav.dark .start{background:#fff;color:#000}
 
 
 /* ---------- intro ---------- */
@@ -161,16 +166,17 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 
 /* ---------- phone ---------- */
 @media(max-width:819.98px){
-  .xd-reference .nav{height:52px;padding:0 14px 0 18px}
+  .xd-reference .nav{height:64px;min-height:64px;padding:0 14px 0 20px}
+  .xd-reference .nav.dark{height:52px;min-height:52px}
   .xd-reference .rt{gap:4px}
   .xd-reference .login,.xd-reference .start{height:36px;font-size:14px}
   .xd-reference .login{padding:0 9px}
   .xd-reference .start{padding:0 15px}
   .xd-reference .brand{gap:8px;font-size:20px}
   .xd-reference .brand .mark{width:34px;height:22px}
-  .xd-reference .nav .pill{position:fixed;top:auto;bottom:calc(14px + env(safe-area-inset-bottom));width:max-content;gap:0;padding:6.5px;border-radius:99px;background:#fff;color:var(--ink);box-shadow:0 10px 30px -10px rgba(40,28,20,.5)}
+  .xd-reference .nav .pill{position:fixed;top:auto;bottom:calc(14px + env(safe-area-inset-bottom));background:#fff!important;border-color:#fff!important;color:var(--ink);box-shadow:0 10px 30px -10px rgba(40,28,20,.5)}
   .xd-reference .pill a{height:36px;padding:0 14px}
-  .xd-reference .pill .hl{display:block;top:6.5px;background:var(--flav);box-shadow:none}
+  .xd-reference .pill .hl{background:var(--flav)}
   .xd-reference h1{left:20px;right:20px;top:76px;text-align:center;font-size:21px}.xd-reference h1 br{display:none}
   .xd-reference #title{top:auto;bottom:calc(138px + env(safe-area-inset-bottom));font-size:clamp(34px,11vw,60px)}
   .xd-reference .make{top:auto;bottom:calc(78px + env(safe-area-inset-bottom))}
@@ -204,7 +210,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none;-webkit
 @media(max-height:480px) and (max-width:900px){
   .xd-reference h1,.xd-reference #count,.xd-reference #auto{display:none}
   .xd-reference #title{top:auto;bottom:62px;font-size:30px}.xd-reference .make{top:auto;bottom:10px;height:44px}.xd-reference .next{left:auto;right:24px;top:42%;margin:0}
-  .xd-reference .nav .pill{top:2px;bottom:auto}
+  .xd-reference .nav .pill{top:8px;bottom:auto}
+  .xd-reference .nav.dark .pill{top:2px}
 }
 @media(prefers-reduced-motion:reduce){.xd-reference *,.xd-reference *::before,.xd-reference *::after{animation:none!important;transition:none!important}}
 
