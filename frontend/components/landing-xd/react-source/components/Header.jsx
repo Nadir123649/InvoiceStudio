@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const LINKS = [
   ['flavors', 'Templates'],
@@ -12,10 +12,24 @@ export default function Header({ nav, made, onNavigate }) {
   const links = useRef([]);
   const [highlight, setHighlight] = useState();
 
-  useLayoutEffect(() => {
-    const a = links.current[nav.active];
+  const active = useRef(-1);
+  const measure = () => {
+    const a = links.current[active.current];
     if (a) setHighlight({ left: a.offsetLeft, width: a.offsetWidth });
+  };
+
+  useLayoutEffect(() => {
+    active.current = nav.active;
+    measure();
   }, [nav]);
+
+  /* late fonts, zoom and resizing move the links without a nav change: keep the highlight on its link */
+  useEffect(() => {
+    const ro = new ResizeObserver(measure);
+    links.current.forEach((a) => ro.observe(a));
+    ro.observe(links.current[0].parentElement);
+    return () => ro.disconnect();
+  }, []);
 
   const go = (id) => (e) => {
     e.preventDefault();
