@@ -767,7 +767,7 @@ export function createEngine(invoice, emit) {
       p3 = clamp((vh - st) / (0.7 * vh)),
       p4 = clamp((vh - gt) / (0.86 * vh));
     spin = calm ? 0 : mix(720 * q2, spinTo, quiet);
-    navTo(trip ? tour.nav : gt < vh * 0.35 ? 3 : st < vh * 0.35 ? 2 : it.top < vh * 0.35 ? 1 : 0, gt < 40 ? 'dark' : st < vh * 0.1 ? 'light' : '');
+    navTo(trip ? tour.nav : gt < vh * 0.35 ? 3 : st < vh * 0.35 ? 2 : it.top < vh * 0.35 ? 1 : 0, q2 > 0 ? 'white' : '');
     if (step < 0) setStep(0, true);
     along = p;
     if (roll && tour !== roll.tour) endRoll();
