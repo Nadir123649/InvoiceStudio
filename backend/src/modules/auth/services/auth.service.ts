@@ -507,6 +507,7 @@ export class AuthService {
         event: 'firebase_token_verification_failed',
         errorCode: tokenError?.code,
         errorName: tokenError instanceof Error ? tokenError.name : 'UnknownError',
+        errorMessage: tokenError instanceof Error ? tokenError.message : 'Unknown verification error',
       }));
       throw new UnauthorizedException('Invalid or expired social authentication token');
     }
