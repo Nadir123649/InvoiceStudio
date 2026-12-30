@@ -1,10 +1,11 @@
 /*
- * A link to an invoice with no server behind it: the invoice travels in the part after "#", which
- * browsers never send anywhere. The logo is left out, it would make the link far too long.
+ * A link to an invoice with no server behind it: the invoice travels in the "?d=" query string
+ * so link crawlers (like WhatsApp) can render a live preview banner of the user's selected template.
+ * Legacy "#hash" links are still supported when reading.
  */
 
 export type SharedInvoice = {
-  v: number; // design
+  v: number; // design (0: sunset, 1: indigo, 2: lime, 3: rose, 4: teal)
   b: string; // business
   c: string; // client
   cur: string;
@@ -16,17 +17,35 @@ export type SharedInvoice = {
 
 export const SHARE_PATH = "/public/shared";
 
-export function shareUrl(invoice: SharedInvoice) {
-  const bytes = new TextEncoder().encode(JSON.stringify(invoice));
-  const code = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  return `${window.location.origin}${SHARE_PATH}#${code}`;
+function toBase64Url(json: string): string {
+  const bytes = new TextEncoder().encode(json);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(code: string): string {
+  const normalized = code.replace(/^#/, "").replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+export function encodeShared(invoice: SharedInvoice): string {
+  return toBase64Url(JSON.stringify(invoice));
+}
+
+export function shareUrl(invoice: SharedInvoice, options?: { pdf?: boolean }) {
+  const code = encodeShared(invoice);
+  const suffix = options?.pdf ? "&pdf=1" : "";
+  return `${window.location.origin}${SHARE_PATH}?d=${code}${suffix}`;
 }
 
 /* anyone can edit a link, so every field is checked before it reaches the page */
-export function readShared(hash: string): SharedInvoice | null {
+export function readShared(raw: string | null | undefined): SharedInvoice | null {
+  if (!raw) return null;
   try {
-    const binary = atob(hash.replace(/^#/, "").replace(/-/g, "+").replace(/_/g, "/"));
-    const x = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
+    const x = JSON.parse(fromBase64Url(raw));
     const text = (value: unknown) => String(value ?? "").slice(0, 60);
     const amount = (value: unknown) => (Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0);
     if (!Array.isArray(x.items) || !x.items.length) return null;
@@ -37,7 +56,7 @@ export function readShared(hash: string): SharedInvoice | null {
       cur: /^[A-Z]{3}$/.test(x.cur) ? x.cur : "USD",
       tax: amount(x.tax),
       due: text(x.due),
-      items: x.items.slice(0, 5).map((row: unknown[]) => [text(row[0]), amount(row[1]), amount(row[2])]),
+      items: x.items.slice(0, 20).map((row: unknown[]) => [text(row[0]), amount(row[1]), amount(row[2])]),
       col: /^#[0-9a-f]{6}$/i.test(x.col) ? x.col : undefined,
     };
   } catch {

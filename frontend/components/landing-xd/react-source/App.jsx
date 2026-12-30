@@ -10,7 +10,9 @@ import Intro from './components/Intro';
 import Maker from './components/Maker';
 import PrintPaper from './components/PrintPaper';
 import Shop from './components/Shop';
+import logoUrl from './assets/logo.png';
 import { createEngine } from './engine/engine';
+import { front } from './engine/papers';
 import { calm } from './lib/env';
 import { NUMBER, toInvoice } from './lib/invoice';
 
@@ -77,12 +79,26 @@ export default function App() {
   };
 
   const savePdf = () =>
-    engine.current.send(() => {
-      flushSync(() => setPrintJob(latest.current));
-      const title = document.title;
-      document.title = `Invoice ${NUMBER} ${latest.current.invoice.business}`;
-      print();
-      document.title = title;
+    engine.current.send(async () => {
+      const { invoice: currentInvoice, template: currentTemplate } = latest.current;
+      const tpl = currentTemplate >= 0 ? currentTemplate : 0;
+
+      const logo = new Image();
+      logo.src = logoUrl.src || logoUrl;
+      if (!logo.complete) {
+        await new Promise((resolve) => {
+          logo.onload = logo.onerror = resolve;
+        });
+      }
+
+      const canvas = document.createElement('canvas');
+      front(canvas, tpl, 2480, currentInvoice, logo.width ? logo : null);
+
+      const { jsPDF } = await import('jspdf');
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.96), 'JPEG', 0, 0, 210, 297);
+      const safeBusiness = String(currentInvoice.business || 'Invoice XD').replace(/[\\/:*?"<>|]+/g, '-');
+      pdf.save(`Invoice-${NUMBER}-${safeBusiness}.pdf`);
     });
 
   return (

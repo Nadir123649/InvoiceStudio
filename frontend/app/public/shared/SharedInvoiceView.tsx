@@ -9,16 +9,29 @@ import { readShared, type SharedInvoice } from "../../../components/landing-xd/s
 
 const VARIANTS: InvoiceVariant[] = ["sunset", "indigo", "lime", "rose", "teal"];
 
-export default function SharedInvoiceView() {
+export default function SharedInvoiceView({
+  initialInvoice,
+}: {
+  initialInvoice?: SharedInvoice | null;
+}) {
   const sheet = useRef<HTMLDivElement>(null);
-  const [invoice, setInvoice] = useState<SharedInvoice | null>();
+  const [invoice, setInvoice] = useState<SharedInvoice | null | undefined>(
+    initialInvoice,
+  );
 
   useEffect(() => {
-    const read = () => setInvoice(readShared(window.location.hash));
+    if (initialInvoice !== undefined) {
+      setInvoice(initialInvoice);
+      return;
+    }
+    const read = () => {
+      const fromQuery = new URLSearchParams(window.location.search).get("d");
+      setInvoice(readShared(fromQuery || window.location.hash));
+    };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
-  }, []);
+  }, [initialInvoice]);
 
   if (invoice === undefined) return null;
 

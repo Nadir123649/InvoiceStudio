@@ -25,6 +25,11 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { AuthMailService } from './auth-mail.service';
 import { formatLogEvent } from '../../../common/logging/log-redaction';
+import {
+  insensitiveEmailFilter,
+  isEmailUniqueViolation,
+  normalizeEmail,
+} from '../email-normalization';
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
@@ -35,6 +40,13 @@ const DEFAULT_SESSION_ABSOLUTE_TTL_DAYS = 30;
 const REFRESH_CONCURRENCY_GRACE_MS = 15_000;
 const DUMMY_PASSWORD_HASH =
   '$argon2id$v=19$m=19456,p=1,t=2$mitqWIQVnA+g+80fFLoySg$QHcvBx4mWGPUOUtn22tI7VEqU8Bo6MNizcSe3jvmUS8';
+
+function throwEmailConflictOrRethrow(error: unknown): never {
+  if (isEmailUniqueViolation(error)) {
+    throw new ConflictException('An account with this email already exists');
+  }
+  throw error;
+}
 
 export interface AuthResult {
   accessToken: string;
@@ -62,7 +74,15 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto): Promise<{ message: string; emailSent: boolean }> {
-    const email = dto.email.trim().toLowerCase();
+    const email = normalizeEmail(dto.email);
+    const existingUser = await this.prisma.user.findFirst({
+      where: { email: insensitiveEmailFilter(dto.email) },
+      select: { id: true },
+    });
+    if (existingUser) {
+      throw new ConflictException('An account with this email already exists');
+    }
+
     const verificationToken = randomBytes(32).toString('base64url');
     const passwordHash = await argon2.hash(dto.password, {
       type: argon2.argon2id,
@@ -121,15 +141,7 @@ export class AuthService {
       );
 
     } catch (error) {
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'code' in error &&
-        error.code === 'P2002'
-      ) {
-        throw new ConflictException('An account with this email already exists');
-      }
-      throw error;
+      throwEmailConflictOrRethrow(error);
     }
 
     if (!this.mail.isConfigured()) {
@@ -220,8 +232,8 @@ export class AuthService {
       message:
         'If that account needs verification, a new link will be sent shortly.',
     };
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim().toLowerCase() },
+    const user = await this.prisma.user.findFirst({
+      where: { email: insensitiveEmailFilter(dto.email) },
       select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
     });
     if (!user || user.emailVerifiedAt) {
@@ -264,8 +276,8 @@ export class AuthService {
       message:
         'If an account exists for that email, a password reset link will be sent shortly.',
     };
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim().toLowerCase() },
+    const user = await this.prisma.user.findFirst({
+      where: { email: insensitiveEmailFilter(dto.email) },
       select: { id: true, email: true, fullName: true, emailVerifiedAt: true },
     });
     if (!user || !user.emailVerifiedAt) return message;
@@ -398,8 +410,8 @@ export class AuthService {
 
   async login(dto: LoginDto, request: { ip?: string; userAgent?: string }): Promise<AuthResult> {
     const now = new Date();
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim().toLowerCase() },
+    const user = await this.prisma.user.findFirst({
+      where: { email: insensitiveEmailFilter(dto.email) },
       select: {
         id: true,
         email: true,
@@ -529,9 +541,9 @@ export class AuthService {
       throw new BadRequestException('Social account has no email address associated');
     }
 
-    const email = resolvedEmail.trim().toLowerCase();
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
+    const email = normalizeEmail(resolvedEmail);
+    const existingUser = await this.prisma.user.findFirst({
+      where: { email: insensitiveEmailFilter(resolvedEmail) },
       select: {
         id: true,
         email: true,
@@ -579,48 +591,52 @@ export class AuthService {
       const newUserId = randomUUID();
       const newOrganizationId = randomUUID();
 
-      user = await this.prisma.withOrganization(
-        newOrganizationId,
-        newUserId,
-        async (transaction) => {
-          const roleIds = await this.ensureBaselineRolesAndPermissions(transaction);
+      try {
+        user = await this.prisma.withOrganization(
+          newOrganizationId,
+          newUserId,
+          async (transaction) => {
+            const roleIds = await this.ensureBaselineRolesAndPermissions(transaction);
 
-          const newUser = await transaction.user.create({
-            data: {
-              id: newUserId,
-              email,
-              fullName: name,
-              passwordHash,
-              emailVerifiedAt: new Date(),
-            },
-            select: {
-              id: true,
-              email: true,
-              fullName: true,
-              status: true,
-              emailVerifiedAt: true,
-            },
-          });
+            const newUser = await transaction.user.create({
+              data: {
+                id: newUserId,
+                email,
+                fullName: name,
+                passwordHash,
+                emailVerifiedAt: new Date(),
+              },
+              select: {
+                id: true,
+                email: true,
+                fullName: true,
+                status: true,
+                emailVerifiedAt: true,
+              },
+            });
 
-          const organization = await transaction.organization.create({
-            data: { id: newOrganizationId, name: `${name}'s Workspace`, slug },
-            select: { id: true },
-          });
+            const organization = await transaction.organization.create({
+              data: { id: newOrganizationId, name: `${name}'s Workspace`, slug },
+              select: { id: true },
+            });
 
-          await transaction.organizationMember.create({
-            data: {
-              userId: newUser.id,
-              organizationId: organization.id,
-              roleId: roleIds.get(RoleCode.OWNER)!,
-            },
-          });
+            await transaction.organizationMember.create({
+              data: {
+                userId: newUser.id,
+                organizationId: organization.id,
+                roleId: roleIds.get(RoleCode.OWNER)!,
+              },
+            });
 
-          return {
-            ...newUser,
-            memberships: [{ organizationId: organization.id }],
-          };
-        },
-      );
+            return {
+              ...newUser,
+              memberships: [{ organizationId: organization.id }],
+            };
+          },
+        );
+      } catch (error) {
+        throwEmailConflictOrRethrow(error);
+      }
     } else {
       if (user.status !== UserStatus.ACTIVE) {
         throw new UnauthorizedException('Your account is inactive or suspended');
@@ -990,7 +1006,7 @@ export class AuthService {
       if (
         !account ||
         account.status !== UserStatus.ACTIVE ||
-        account.email.toLowerCase() !== confirmationEmail.trim().toLowerCase()
+        normalizeEmail(account.email) !== normalizeEmail(confirmationEmail)
       ) {
         throw new BadRequestException('Enter the account email to confirm deletion');
       }

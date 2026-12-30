@@ -71,7 +71,7 @@ export default function Header({ nav, made, onNavigate }) {
       </nav>
       <div className="rt">
         <a className="login" href="/login">Log in</a>
-        <a className="start" href="/signup">Sign up</a>
+        <a className="start" href="/signup"><span className="start-label">Sign up</span></a>
       </div>
     </header>
   );

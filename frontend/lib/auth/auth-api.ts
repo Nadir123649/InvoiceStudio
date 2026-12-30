@@ -1,3 +1,5 @@
+import { normalizeEmailAddress } from './field-validation';
+
 const API_BASE_URL = "/api/v1";
 
 type AuthMessage = {
@@ -373,6 +375,10 @@ export async function postAuthAction(
   return { message };
 }
 
+export function resendVerificationEmail(email: string): Promise<AuthMessage> {
+  return postAuthAction('resend-verification', { email: normalizeEmailAddress(email) });
+}
+
 export async function loginAuthUser(
   email: string,
   password: string,
@@ -441,7 +447,7 @@ export async function socialLoginAuthUser(
 
   if (
     providerProfile?.email &&
-    user.email.toLowerCase() !== providerProfile.email.trim().toLowerCase()
+    normalizeEmailAddress(user.email) !== normalizeEmailAddress(providerProfile.email)
   ) {
     throw new Error("The Google account did not match the verified account response.");
   }

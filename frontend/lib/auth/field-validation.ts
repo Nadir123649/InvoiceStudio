@@ -26,6 +26,10 @@ export function emailError(value: string): string {
   return "";
 }
 
+export function normalizeEmailAddress(value: string): string {
+  return value.trim().toLowerCase();
+}
+
 const DOMAIN_TYPOS: Record<string, string> = {
   "gmial.com": "gmail.com",
   "gmai.com": "gmail.com",

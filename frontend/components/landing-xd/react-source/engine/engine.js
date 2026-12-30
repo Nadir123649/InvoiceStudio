@@ -470,7 +470,8 @@ export function createEngine(invoice, emit) {
   var flying = false;
   function landed() {
     emit.landed();
-    if (!calm) $('tray').animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
+    var tray = $('tray');
+    if (!calm && tray) tray.animate([{ scale: 1 }, { scale: 1.35 }, { scale: 1 }], { duration: 380, easing: 'ease-out' });
   }
   function fly(after) {
     if (calm || flying) {
@@ -478,9 +479,16 @@ export function createEngine(invoice, emit) {
       after && after();
       return;
     }
+    var sheet = $('sheet'),
+      tray = $('tray');
+    if (!sheet || !tray) {
+      landed();
+      after && after();
+      return;
+    }
     flying = true;
-    var b = $('sheet').getBoundingClientRect(),
-      t = $('tray').getBoundingClientRect(),
+    var b = sheet.getBoundingClientRect(),
+      t = tray.getBoundingClientRect(),
       x = b.left + b.width / 2,
       y = clamp(b.top + b.height / 2, 90, vh - 90),
       X = t.left + t.width / 2,

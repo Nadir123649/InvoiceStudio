@@ -62,16 +62,21 @@
   display: flex;
   align-items: center;
   gap: calc(14 * var(--u));
+  color: #27216f;
+  text-decoration: none;
   font: 400 calc(29.6 * var(--u)) / 1.2 var(--display, "Aclonica", Georgia, serif);
   letter-spacing: -0.015em;
   white-space: nowrap;
 }
 
-.brand img {
+.brandMark {
+  display: block;
   width: calc(50 * var(--u));
   height: calc(33 * var(--u));
-  filter: brightness(0);
-  object-fit: contain;
+  flex: none;
+  background: linear-gradient(90deg, #a04d6e 0%, #8e4d7c 25%, #7b4e8c 50%, #6a4e9b 75%, #464fb9 100%);
+  -webkit-mask: url("/logo.png") center / contain no-repeat;
+  mask: url("/logo.png") center / contain no-repeat;
 }
 
 .help {

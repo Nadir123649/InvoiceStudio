@@ -76,7 +76,7 @@ export default function RequireWorkspaceSession({ children }: PropsWithChildren)
     return (
       <div className="dash-loading" role="alert" style={{ minHeight: "var(--app-vh, 100dvh)", flexDirection: "column", gap: 12 }}>
         <span>We couldn&apos;t reach the server. Check your connection.</span>
-        <button type="button" className="rounded-full! border! border-[#a8906b]! bg-transparent! px-4! py-2! text-[13px]! text-[#1c1916]! cursor-pointer" onClick={() => setAttempt((value) => value + 1)}>
+        <button type="button" className="rounded-full! border! border-[#eba0ae]! bg-transparent! px-4! py-2! text-[13px]! text-[#1c1916]! cursor-pointer" onClick={() => setAttempt((value) => value + 1)}>
           Try again
         </button>
       </div>

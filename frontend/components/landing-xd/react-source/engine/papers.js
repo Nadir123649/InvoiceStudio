@@ -133,9 +133,10 @@ export function front(cv, i, W, d, logo) {
     Rr = 374,
     by = h - (i === 0 ? 48 : i === 2 ? 46 : i === 4 ? 34 : 20);
   /* our logo goes with our own name only, never with the name a visitor types */
-  var lw = d.business === SAMPLE && logo.width ? 38 : 0;
-  if (lw) c.drawImage(tinted(logo, t.hc), L, 25, 30, 19.6);
-  tx(c, d.business, L + lw, 44, 25, 700, t.hc, 'left', (i === 3 ? 230 : 300) - lw, 'Aclonica, Georgia, serif');
+  var isBrand = d.business === SAMPLE;
+  var lw = isBrand && logo && logo.width ? 38 : 0;
+  if (lw) c.drawImage(tinted(logo, '#fff'), L, 25, 30, 19.6);
+  tx(c, d.business, L + lw, 44, 25, 700, isBrand ? '#fff' : t.hc, 'left', (i === 3 ? 230 : 300) - lw, 'Aclonica, Georgia, serif');
   tx(c, 'Invoice', L, by, 30, 400, t.hc, 'left', 0, 'Aclonica, Georgia, serif');
   tx(c, 'INV-0042', Rr, by, 11, 700, t.nc, 'right');
   var y = h + 28;
@@ -150,11 +151,13 @@ export function front(cv, i, W, d, logo) {
   tx(c, 'Description', L + 10, y + 16, 10.5, 600, t.thc);
   tx(c, 'Amount', Rr - 10, y + 16, 10.5, 600, t.thc, 'right');
   y += 24;
-  var rh = d.items.length > 4 ? 31 : 37;
+  var count = Math.max(1, d.items.length);
+  var avail = PH - 118 - y;
+  var rh = count > 4 ? Math.max(12, Math.min(31, avail / count)) : 37;
+  var fs = rh < 16 ? 8 : rh < 22 ? 9.5 : rh < 28 ? 11 : 12.5;
   d.items.forEach(function (r) {
-    tx(c, r[0] || 'Item', L + 10, y + rh * 0.46, 12.5, 500, t.tx, 'left', 220);
-    tx(c, (+r[1] || 0) + ' × ' + money(+r[2] || 0), L + 10, y + rh * 0.46 + 12, 9.5, 400, t.so);
-    tx(c, money((+r[1] || 0) * (+r[2] || 0)), Rr - 10, y + rh * 0.54, 12.5, 700, t.tx, 'right', 110);
+    tx(c, r[0] || 'Item', L + 10, y + rh * 0.62, fs, 500, t.tx, 'left', 220);
+    tx(c, money((+r[1] || 0) * (+r[2] || 0)), Rr - 10, y + rh * 0.62, fs, 700, t.tx, 'right', 110);
     y += rh;
     c.fillStyle = t.ln;
     c.fillRect(L, y, 348, 1);
@@ -228,5 +231,5 @@ export function back(cv, i, W, logo) {
     x += w + 1.5 + (k % 3);
   }
   tx(c, '0 042 2026 ' + (i + 1), 44, 522, 10, 500, '#1c1916');
-  if (logo.width) c.drawImage(tinted(logo, t.sw), 268, 458, 90, 59);
+  if (logo && logo.width) c.drawImage(tinted(logo, '#fff'), 268, 458, 90, 59);
 }

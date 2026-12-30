@@ -1,66 +1,36 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { F } from '../data/templates';
-import { NUMBER, due, formatMoney, sums } from '../lib/invoice';
+import logoUrl from '../assets/logo.png';
+import { front } from '../engine/papers';
 
-function Paper({ invoice, template }) {
-  const money = (n) => formatMoney(n, invoice.currency);
-  const s = sums(invoice);
-  return (
-    <div className={`pp p-${F[template].id}`}>
-      <div className="hd">
-        <i className="art" />
-        <b className="bz">{invoice.business}</b>
-        <strong className="tt">INVOICE</strong>
-        <span className="no">{NUMBER}</span>
-      </div>
-      <div className="bd">
-        <div className="two">
-          <div>
-            <div className="k">Billed to</div>
-            <b>{invoice.client}</b>
-          </div>
-          <div className="r">
-            <div className="k">Due</div>
-            <b>{due}</b>
-          </div>
-        </div>
-        <div className="th">
-          <span>Description</span>
-          <span>Amount</span>
-        </div>
-        {invoice.items.map(([description, quantity, price], i) => (
-          <div className="rw" key={i}>
-            <span>
-              {description || 'Item'}
-              <small>{`${+quantity || 0} × ${money(+price || 0)}`}</small>
-            </span>
-            <b>{money((+quantity || 0) * (+price || 0))}</b>
-          </div>
-        ))}
-        <div className="sm">
-          <div>
-            <span>Subtotal</span>
-            <span>{money(s.s)}</span>
-          </div>
-          <div>
-            <span>{`Tax (${invoice.tax}%)`}</span>
-            <span>{money(s.x)}</span>
-          </div>
-        </div>
-        <div className="tot">
-          <span>Total due</span>
-          <b>{money(s.t)}</b>
-        </div>
-      </div>
-      <div className="ft">
-        <span>Pay within 14 days by bank transfer.</span>
-        <span>We appreciate your business.</span>
-      </div>
-    </div>
-  );
-}
+const PRINT_WIDTH = 2480; // A4 width at 300 DPI for crisp pixel-perfect output
 
-/* Real text, so the PDF prints as vectors. Must be a direct child of <body>: the print CSS hides every other one. */
+/* Renders the exact same 2D invoice template as the live preview, full-bleed A4. */
 export default function PrintPaper({ job }) {
-  return createPortal(<div id="print">{job && <Paper {...job} />}</div>, document.body);
+  const canvasRef = useRef(null);
+  const [logo, setLogo] = useState(null);
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => setLogo(img);
+    img.src = logoUrl.src || logoUrl;
+  }, []);
+
+  useLayoutEffect(() => {
+    const cv = canvasRef.current;
+    if (!job || !cv) return;
+    front(cv, job.template, PRINT_WIDTH, job.invoice, logo);
+  }, [job, logo]);
+
+  return createPortal(
+    <div id="print" className="xd-reference">
+      {job && (
+        <canvas
+          ref={canvasRef}
+          style={{ width: '100%', height: '100%', display: 'block' }}
+        />
+      )}
+    </div>,
+    document.body,
+  );
 }

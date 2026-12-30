@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { postAuthAction } from "../../lib/auth/auth-api";
+import { postAuthAction, resendVerificationEmail } from "../../lib/auth/auth-api";
 import { emailError } from "../../lib/auth/field-validation";
 import { useLinkParams } from "../../lib/auth/useLinkParams";
 import { EmailField, FormError, Heading, InboxNotice, SubmitButton } from "./AuthUi";
@@ -30,7 +30,7 @@ export default function VerifyEmailPanel() {
       });
   });
 
-  const sendLink = () => postAuthAction("resend-verification", { email: email.trim() });
+  const sendLink = () => resendVerificationEmail(email);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

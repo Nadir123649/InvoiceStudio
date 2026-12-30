@@ -2,8 +2,7 @@
  * Landing page (Invoice XD) — the small part that is not Tailwind utilities.
  *
  * Everything visual about the page is Tailwind classes in LandingPage.tsx and engine.ts. What lives
- * here has to be plain CSS because Tailwind cannot express it, or because it must out-rank the
- * legacy global rules in styles/landing.css (unlayered, so they beat every Tailwind utility):
+ * here has to be plain CSS because Tailwind cannot express it:
  *   1. @font-face, keyframes, the logo mask
  *   2. page-level rules for <html>/<body> while this page is mounted (.xd-page)
  *   3. focus rings

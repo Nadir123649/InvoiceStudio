@@ -40,12 +40,13 @@
 }
 
 .auth-brand .dash-brand-text {
-  color: inherit;
+  color: #27216F;
 }
 
-.auth-brand > img {
-  width: 66px;
-  height: 43px;
+.auth-brand > img,
+.auth-brand > span[role="img"] {
+  width: 66px !important;
+  height: 43px !important;
   flex-basis: 66px;
 }
 

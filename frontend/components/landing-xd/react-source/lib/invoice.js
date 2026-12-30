@@ -1,7 +1,9 @@
+import { shareUrl } from '../../shareLink';
+
 export const SAMPLE = 'Invoice XD';
 export const NUMBER = 'INV-0042';
 export const CURRENCIES = ['USD', 'PKR', 'EUR', 'GBP', 'AED', 'INR'];
-export const MAX_LINES = 5;
+export const MAX_LINES = 20;
 
 export const due = new Date(Date.now() + 14 * 864e5).toLocaleDateString('en-GB', {
   day: '2-digit',
@@ -37,14 +39,48 @@ export function toInvoice(form) {
   };
 }
 
-export function shareLinks(d) {
-  const lines = d.items.map((i) => (i[0] || 'Item') + ': ' + formatMoney(i[1] * i[2], d.currency));
-  const message =
-    `Invoice ${NUMBER} from ${d.business} to ${d.client}\n${lines.join('\n')}` +
-    `\nTotal due: ${formatMoney(sums(d).t, d.currency)}\nDue: ${due}`;
+export function buildShareMessages(d, link = '') {
+  const money = (n) => formatMoney(n, d.currency);
+  const { t } = sums(d);
+
+  const waMessage = [
+    `*Invoice ${NUMBER}*`,
+    '',
+    `Hi *${d.client}*,`,
+    'Your invoice is ready.',
+    '',
+    `> *Amount due: ${money(t)}*`,
+    `> Due date: ${due}`,
+    ...(link ? ['', '*Download PDF:*', link] : []),
+    '',
+    'Thank you,',
+    `*${d.business}*`,
+  ].join('\n');
+
+  const emailMessage = [
+    `Invoice ${NUMBER}`,
+    '',
+    `Hi ${d.client},`,
+    'Your invoice is ready.',
+    '',
+    `Amount due: ${money(t)}`,
+    `Due date: ${due}`,
+    ...(link ? ['', 'Download PDF:', link] : []),
+    '',
+    'Thank you,',
+    d.business,
+  ].join('\n');
+
   return {
-    whatsapp: 'https://wa.me/?text=' + encodeURIComponent(message),
+    whatsapp: 'https://wa.me/?text=' + encodeURIComponent(waMessage),
     email:
-      'mailto:?subject=' + encodeURIComponent(`Invoice ${NUMBER} from ${d.business}`) + '&body=' + encodeURIComponent(message),
+      'mailto:?subject=' +
+      encodeURIComponent(`Invoice ${NUMBER} from ${d.business}`) +
+      '&body=' +
+      encodeURIComponent(emailMessage),
   };
+}
+
+export function shareLinks(d, template = 0, shortUrl = '') {
+  return buildShareMessages(d, shortUrl);
 }

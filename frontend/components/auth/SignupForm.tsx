@@ -5,8 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import AuthLoadingOverlay from "../ui/AuthLoadingOverlay";
 import { useToast } from "../ui/ToastProvider";
-import { getPostLoginRedirect, loginAuthUser, postAuthAction } from "../../lib/auth/auth-api";
-import { emailError, nameError, passwordError } from "../../lib/auth/field-validation";
+import { getPostLoginRedirect, loginAuthUser, postAuthAction, resendVerificationEmail } from "../../lib/auth/auth-api";
+import {
+  emailError,
+  nameError,
+  normalizeEmailAddress,
+  passwordError,
+} from "../../lib/auth/field-validation";
 import {
   EmailField,
   FieldError,
@@ -106,7 +111,7 @@ export default function SignupForm({ initialEmail = "" }: { initialEmail?: strin
       <InboxNotice
         title={sent ? "Check your inbox" : "Verify your email"}
         sent={sent}
-        resend={() => postAuthAction("resend-verification", { email: email.trim() })}
+        resend={() => resendVerificationEmail(email)}
         footer={<>Already verified? <Link href="/login">Sign in</Link></>}
       >
         {sent ? (
@@ -118,7 +123,8 @@ export default function SignupForm({ initialEmail = "" }: { initialEmail?: strin
     );
   }
 
-  const emailTaken = Boolean(takenEmail) && takenEmail === email.trim();
+  const emailTaken =
+    Boolean(takenEmail) && normalizeEmailAddress(takenEmail) === normalizeEmailAddress(email);
   const fullNameError = checked.name ? nameError(fullName) : "";
 
   return (

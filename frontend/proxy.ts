@@ -26,7 +26,12 @@ function isPublicRoute(pathname: string, search: string): boolean {
   if (pathname === "/create") {
     return !new URLSearchParams(search).has("id");
   }
-  return PUBLIC_ROUTES.has(pathname) || pathname.startsWith("/public/") || pathname.startsWith("/templates/");
+  return (
+    PUBLIC_ROUTES.has(pathname) ||
+    pathname.startsWith("/public/") ||
+    pathname.startsWith("/templates/") ||
+    pathname.startsWith("/i/")
+  );
 }
 
 function isAuthOnlyRoute(pathname: string): boolean {

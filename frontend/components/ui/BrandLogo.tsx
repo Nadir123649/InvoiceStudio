@@ -8,6 +8,9 @@ interface BrandLogoProps {
   onClick?: MouseEventHandler<HTMLAnchorElement>;
 }
 
+const BRAND_MARK_GRADIENT =
+  "linear-gradient(90deg, #A04D6E 0%, #8E4D7C 25%, #7B4E8C 50%, #6A4E9B 75%, #464FB9 100%)";
+
 export default function BrandLogo({
   href = "/dashboard",
   className = "",
@@ -21,19 +24,23 @@ export default function BrandLogo({
       aria-label={ariaLabel}
       onClick={onClick}
     >
-      <img
-        src="/logo.png"
-        alt="Invoice XD Logo"
-        width="40"
-        height="40"
+      <span
+        role="img"
+        aria-label="Invoice XD Logo"
         style={{
-          objectFit: "contain",
+          display: "block",
+          width: 40,
+          height: 28,
           flexShrink: 0,
-          filter:
-            "brightness(0) saturate(100%) invert(49%) sepia(32%) saturate(277%) hue-rotate(357deg) brightness(108%) contrast(124%)",
+          background: BRAND_MARK_GRADIENT,
+          WebkitMask: "url(/logo.png) center / contain no-repeat",
+          mask: "url(/logo.png) center / contain no-repeat",
         }}
       />
-      <span className="nav-logo-text dash-brand-text" style={{ color: "#a8906b" }}>
+      <span
+        className="nav-logo-text dash-brand-text"
+        style={{ color: "#27216F" }}
+      >
         Invoice XD
       </span>
     </Link>

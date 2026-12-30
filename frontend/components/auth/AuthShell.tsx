@@ -14,7 +14,7 @@ export default function AuthShell({ children }: PropsWithChildren) {
 
       <header className={styles.header}>
         <Link href="/" className={styles.brand} aria-label="Invoice XD Home">
-          <img src="/logo.png" alt="" />
+          <span className={styles.brandMark} aria-hidden="true" />
           <span>Invoice XD</span>
         </Link>
         <a className={styles.help} href={`mailto:${HELP_EMAIL}`}>

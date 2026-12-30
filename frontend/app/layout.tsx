@@ -11,7 +11,7 @@ import { publicSiteOrigin } from "../lib/seo";
 import { invoiceFontVariables } from "./fonts";
 import "../styles/tailwind.css";
 import "../styles/flavors.css";
-import "../styles/landing.css";
+import "../styles/site-shell.css";
 import "../styles/dashboard.css";
 import "../styles/sidebar-collapse.css";
 

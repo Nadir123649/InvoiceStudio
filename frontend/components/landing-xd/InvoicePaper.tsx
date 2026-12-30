@@ -160,8 +160,10 @@ export default function InvoicePaper({
 
   const titleY = h - (variant === "sunset" ? 48 : variant === "lime" ? 46 : variant === "teal" ? 34 : 20);
   const tableY = h + 62;
-  const rowH = items.length > 4 ? 31 : 37;
   const rowsY = tableY + 24;
+  const availRowsH = 566 - 118 - rowsY;
+  const rowH = items.length > 4 ? Math.max(12, Math.min(31, availRowsH / items.length)) : 37;
+  const rowFontSize = rowH < 16 ? 8 : rowH < 22 ? 9.5 : rowH < 28 ? 11 : 12.5;
   const sumY = rowsY + rowH * items.length + 20;
   const totalY = sumY + 29;
 
@@ -225,9 +227,8 @@ export default function InvoicePaper({
           const y = rowsY + rowH * i;
           return (
             <g key={i}>
-              <text x="36" y={y + rowH * 0.46} className={`text-[12.5px] font-medium ${t.text}`}>{description}</text>
-              <text x="36" y={y + rowH * 0.46 + 12} className={`text-[9.5px] ${t.soft}`}>{q} × {money(p)}</text>
-              <text x="364" y={y + rowH * 0.54} className={`text-[12.5px] font-bold ${END} ${t.text}`}>{money(q * p)}</text>
+              <text x="36" y={y + rowH * 0.62} style={{ fontSize: `${rowFontSize}px` }} className={`font-medium ${t.text}`}>{description}</text>
+              <text x="364" y={y + rowH * 0.62} style={{ fontSize: `${rowFontSize}px` }} className={`font-bold ${END} ${t.text}`}>{money(q * p)}</text>
               <rect x="26" y={y + rowH} width="348" height="1" className={t.line} />
             </g>
           );

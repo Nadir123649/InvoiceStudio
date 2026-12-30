@@ -25,7 +25,7 @@ import { AuthService } from './auth.service';
 describe('Firebase social login token verification', () => {
   const mockVerifyIdToken = jest.fn();
   const mockPrisma: any = {
-    user: { findUnique: jest.fn() },
+    user: { findFirst: jest.fn() },
     session: { create: jest.fn().mockResolvedValue({ id: 'session-1' }) },
     organizationMember: {
       findMany: jest.fn().mockResolvedValue([{ organizationId: 'org-1' }]),
@@ -86,7 +86,7 @@ describe('Firebase social login token verification', () => {
     await expect(service.socialLogin({ idToken } as any, request)).rejects.toBeInstanceOf(
       UnauthorizedException,
     );
-    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+    expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
   });
 
   it('accepts verified Firebase claims and creates a session', async () => {
@@ -96,7 +96,7 @@ describe('Firebase social login token verification', () => {
       name: 'Verified User',
       firebase: { sign_in_provider: 'google.com' },
     });
-    mockPrisma.user.findUnique.mockResolvedValue({
+    mockPrisma.user.findFirst.mockResolvedValue({
       id: 'user-1',
       email: 'user@example.com',
       fullName: 'Verified User',

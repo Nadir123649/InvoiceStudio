@@ -157,12 +157,33 @@ export default function WorkspaceSidebar({
         </div>
 
         <div className="dash-sidebar-main">
-          <div className="dash-workspace">
-            <span className="dash-workspace-avatar">{shownInitials}</span>
+          <div className="dash-workspace" title={shownWorkspace}>
+            <span className="dash-workspace-avatar">
+              {shownPhoto ? (
+                <img src={shownPhoto} alt="" className="dash-workspace-avatar-img" />
+              ) : (
+                shownInitials
+              )}
+            </span>
             <div className="dash-workspace-copy">
               <small>WORKSPACE</small>
-              <strong title={shownWorkspace}>{shownWorkspace}</strong>
+              <strong>{shownWorkspace}</strong>
             </div>
+            <svg
+              className="dash-workspace-chevron"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m7 15 5 5 5-5" />
+              <path d="m7 9 5-5 5 5" />
+            </svg>
           </div>
 
           <nav className="dash-nav-groups" aria-label="Main">
@@ -216,7 +237,9 @@ export default function WorkspaceSidebar({
               </div>
             </div>
           </nav>
+        </div>
 
+        <div className="dash-sidebar-bottom">
           <div className="dash-quick-card">
             <span className="dash-quick-inner">
               <img className="dash-quick-icon" src="/figma/dashboard/quick-start.svg" alt="" />
@@ -233,9 +256,7 @@ export default function WorkspaceSidebar({
               </button>
             </span>
           </div>
-        </div>
 
-        <div className="dash-sidebar-bottom">
           <div className="dash-sidebar-profile">
             <UserAvatar
               className="dash-profile-avatar"

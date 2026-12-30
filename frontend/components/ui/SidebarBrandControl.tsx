@@ -42,15 +42,16 @@ export default function SidebarBrandControl({
           title="Expand sidebar"
           onClick={onToggle}
         >
-          <img
-            src="/logo.png"
-            alt=""
-            width="36"
-            height="22"
+          <span
+            aria-hidden="true"
             style={{
-              objectFit: "contain",
-              filter:
-                "brightness(0) saturate(100%) invert(49%) sepia(32%) saturate(277%) hue-rotate(357deg) brightness(108%) contrast(124%)",
+              display: "block",
+              width: 36,
+              height: 22,
+              background:
+                "linear-gradient(90deg, #A04D6E 0%, #8E4D7C 25%, #7B4E8C 50%, #6A4E9B 75%, #464FB9 100%)",
+              WebkitMask: "url(/logo.png) center / contain no-repeat",
+              mask: "url(/logo.png) center / contain no-repeat",
             }}
           />
           {toggleIcon}
