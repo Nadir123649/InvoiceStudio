@@ -1,20 +1,31 @@
 /* Shared navigation and footer used by templates, About, and legal pages. */
+html:has(.landing-frame),
+body:has(.landing-frame) {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100svh;
+  overflow-x: clip;
+  background: #f1ece6;
+}
+
 .landing-frame {
   --page: #f1ece6;
   --ink: #1c1916;
   --white: #1c1916;
-  --gold: #a8906b;
-  --bronze: #8c6c48;
+  --gold: #464fb9;
+  --bronze: #27216f;
+  --brand-grad: linear-gradient(90deg, #a04d6e 0%, #8e4d7c 25%, #7b4e8c 50%, #6a4e9b 75%, #464fb9 100%);
   --muted: #5c554c;
   --surface: #ffffff;
   --surface-soft: #f7f3ed;
   --surface-tint: #ebe4d8;
-  --dark-surface: #262321;
-  --border-soft: rgba(28, 25, 22, 0.12);
+  --dark-surface: #1a1714;
+  --border-soft: rgba(28, 25, 22, 0.14);
   position: relative;
-  width: min(100%, 1440px);
-  min-height: 100vh;
-  margin-inline: auto;
+  width: 100%;
+  min-height: 100svh;
+  margin: 0;
   background: var(--page);
   color: var(--ink);
   font-family: var(--font-archivo, Arial, sans-serif);
@@ -116,4 +127,58 @@
 @media (max-width: 640px) {
   .landing-footer { width: calc(100% - 32px); }
   .footer-brand { grid-template-columns: 1fr; }
+}
+
+/* Templates page: clean white header + minimal dark gradient footer matching landing page */
+.templates-page-shell .landing-header {
+  width: 100%;
+  margin: 0;
+  height: 68px;
+  background: #ffffff;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.templates-page-shell .landing-nav {
+  width: min(calc(100% - 48px), 1240px);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tpl-minimal-foot {
+  width: 100%;
+  background: #1a1714;
+  color: #cfc4b4;
+  padding: 20px 24px 26px;
+}
+
+.tpl-minimal-foot-inner {
+  width: min(100%, 1240px);
+  margin: 0 auto;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  font-size: 13.5px;
+}
+
+.tpl-minimal-foot-inner nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.tpl-minimal-foot-inner a {
+  color: #cfc4b4;
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.tpl-minimal-foot-inner a:hover {
+  color: #f1ece6;
 }

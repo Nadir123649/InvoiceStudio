@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   isInvoiceTemplateId,
   type InvoiceTemplateId,
@@ -14,10 +14,16 @@ import {
   type GalleryCategory,
   type GalleryLayout,
 } from "../../lib/invoice/galleryTemplates";
-import { MAX_LOGO_BYTES } from "../../lib/invoice/logo";
 import styles from "./PublicTemplateGallery.module.css";
 
-const BRAND_COLORS = ["#2563eb", "#0b2f87", "#8b5cf6", "#059669", "#ec4899", "#f59e0b", "#dc2626", "#111827", "#c9b48a"];
+const COLOR_PRESETS = [
+  { label: "Original", hex: "", dot: "#1c1916" },
+  { label: "Sunset", hex: "#e8743b", dot: "#e8743b" },
+  { label: "Indigo", hex: "#3a4fc4", dot: "#3a4fc4" },
+  { label: "Lime", hex: "#a9cf45", dot: "#a9cf45" },
+  { label: "Rose", hex: "#a84d65", dot: "#a84d65" },
+  { label: "Teal", hex: "#2f9384", dot: "#2f9384" },
+] as const;
 
 type GalleryStyle = GalleryCategory;
 
@@ -54,57 +60,38 @@ export default function PublicTemplateGallery() {
   const [style, setStyle] = useState<"All" | GalleryStyle>("All");
   const [selectedTemplate, setSelectedTemplate] = useState<PublicTemplate | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [identity, setIdentity] = useState({ email: "", company: "" });
+  const [company, setCompany] = useState("");
   const [brandColor, setBrandColor] = useState("");
-  const [logoUrl, setLogoUrl] = useState("");
-  const [logoError, setLogoError] = useState("");
 
   const previewData = useMemo<GalleryInvoiceData>(() => ({
-    senderName: identity.company || "Northline Studio",
-    senderLine: identity.email || "billing@northline.example",
+    senderName: company || "Northline Studio",
+    senderLine: "billing@northline.example",
     senderAddress: "14 Canal Street\nLahore, Pakistan",
-    logoInitial: (identity.company || "N").trim().charAt(0).toUpperCase(),
-    ...(logoUrl ? { logoUrl } : {}),
-    invoiceNumber: "INV-0042", issued: "05 Dec 2026", due: "19 Dec 2026",
-    clientName: "Harbor & Pine Ltd.", clientAddress: "88 Market Road\nKarachi, Pakistan",
+    logoInitial: (company || "N").trim().charAt(0).toUpperCase(),
+    invoiceNumber: "INV-0042",
+    issued: "05 Dec 2026",
+    due: "19 Dec 2026",
+    clientName: "Harbor & Pine Ltd.",
+    clientAddress: "88 Market Road\nKarachi, Pakistan",
     items: [
       { id: "brand", description: "Brand identity design", detail: "Logo, palette, usage guide", quantity: "1", rate: "$1,200.00", amount: "$1,200.00" },
       { id: "web", description: "Website layout", detail: "5 responsive pages", quantity: "5", rate: "$240.00", amount: "$1,200.00" },
       { id: "copy", description: "Copywriting", detail: "Per page", quantity: "5", rate: "$60.00", amount: "$300.00" },
     ],
-    totals: [{ label: "Subtotal", value: "$2,700.00" }, { label: "Tax (5%)", value: "$135.00" }],
-    totalDue: "$2,835.00", terms: "Pay within 14 days by bank transfer.", notes: "We appreciate your business.",
-  }), [identity, logoUrl]);
-
-  function updateIdentity(field: keyof typeof identity, value: string) {
-    setIdentity((current) => ({ ...current, [field]: value }));
-  }
-
-  function handleLogo(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      event.currentTarget.value = "";
-      setLogoError("Choose a PNG, JPG or WebP image.");
-      return;
-    }
-    if (file.size > MAX_LOGO_BYTES) {
-      event.currentTarget.value = "";
-      setLogoError("That logo is over 5 MB. Choose a smaller file.");
-      return;
-    }
-    setLogoError("");
-    const reader = new FileReader();
-    reader.onload = () => setLogoUrl(typeof reader.result === "string" ? reader.result : "");
-    reader.readAsDataURL(file);
-  }
+    totals: [
+      { label: "Subtotal", value: "$2,700.00" },
+      { label: "Tax (5%)", value: "$135.00" },
+    ],
+    totalDue: "$2,835.00",
+    terms: "Pay within 14 days by bank transfer.",
+    notes: "We appreciate your business.",
+  }), [company]);
 
   const filteredTemplates = useMemo(
     () => TEMPLATES.filter((template) => style === "All" || template.style === style),
     [style],
   );
 
-  // One scrollbar while the preview is open: lock the page behind the dialog so only the dialog scrolls.
   useEffect(() => {
     if (!selectedTemplate) return;
     const root = document.documentElement;
@@ -117,7 +104,6 @@ export default function PublicTemplateGallery() {
     };
   }, [selectedTemplate]);
 
-  // A mouse click leaves focus on the card's button; when the dialog closes, drop it so the card returns to rest.
   const openedByPointer = useRef(false);
 
   function openPreview(template: PublicTemplate, byPointer = false) {
@@ -126,117 +112,103 @@ export default function PublicTemplateGallery() {
     dialogRef.current?.showModal();
   }
 
-  const renderCard = (template: (typeof TEMPLATES)[number]) => (
-<div key={template.id} className={styles.card}>
-        <div className={styles.thumbnail}>
-          <GalleryInvoicePreview
-            layout={template.layout}
-            primaryColor={brandColor || template.primary}
-            secondaryColor={template.secondary}
-            fontFamily={template.font}
-            decorative
-            data={previewData}
-          />
-          <button
-            type="button"
-            className={styles.cardHit}
-            aria-label={`Preview ${template.name}`}
-            onClick={(event) => openPreview(template, event.detail > 0)}
-          />
-          <div className={styles.cardOverlay}>
-            <Link href={`/templates/${template.id}`} className={styles.overlayPrimary}>
-              <span>Use This Template</span>
-              <span aria-hidden="true">&#8250;</span>
-            </Link>
-            <button type="button" className={styles.overlaySecondary} onClick={(event) => openPreview(template, event.detail > 0)}>
-              Preview
-            </button>
-          </div>
-        </div>
-        <span className={styles.meta}>
-          <span className={styles.name}>{template.name}</span>
-          <span className={styles.tag}>{template.color}</span>
-        </span>
-      </div>
-  );
-
   return (
     <main className={styles.page}>
-      <div className={styles.galleryCard}>
-        <header className={styles.top}>
-          <h1 className={styles.title}>Invoice template gallery</h1>
+      <div className={styles.container}>
+        <header className={styles.header}>
+          <h1 className={styles.title}>Pick your invoice template</h1>
           <p className={styles.subtitle}>
-            Every template shares one structure. A layout changes the arrangement, a theme changes color and type.
+            Add your business name and choose a color. Every preview updates.
           </p>
-          <section className={styles.identityPanel} aria-labelledby="identity-heading">
-            <div className={styles.identityHeading}>
-              <div><h2 id="identity-heading">Personalize your invoice preview</h2><p>Your details update across every template below.</p></div>
-              <div className={styles.logoBox}>
-              <label className={styles.logoUpload}>
-                {logoUrl ? <img src={logoUrl} alt="Uploaded logo preview" /> : <span className={styles.logoPlaceholder}>Logo</span>}
-                <span>{logoUrl ? "Change logo" : "Upload logo"}</span>
-                <small className={styles.logoHint}>PNG, JPG or WebP · up to 5 MB</small>
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogo} />
-              </label>
-                {logoError ? <p className={styles.logoError} role="alert">{logoError}</p> : null}
-              </div>
-            </div>
-            <div className={styles.identityFields}>
-              {([
-                ["company", "Company name", "e.g. Acme Corp"], ["email", "Email address", "name@example.com"],
-              ] as const).map(([field, label, placeholder]) => (
-                <label className={styles.field} key={field}>{label}<input maxLength={60} value={identity[field]} placeholder={placeholder} onChange={(event) => updateIdentity(field, event.target.value)} /></label>
-              ))}
-            </div>
-            <div className={styles.brandRow}>
-              <span>Brand colour</span>
-              {BRAND_COLORS.map((hex) => <button key={hex} type="button" className={styles.swatch} style={{ backgroundColor: hex }} aria-label={`Use brand colour ${hex}`} aria-pressed={brandColor === hex} onClick={() => setBrandColor(hex)} />)}
-              <label className={styles.customColor}>Custom<input type="color" value={brandColor || "#2563eb"} onChange={(event) => setBrandColor(event.target.value)} /></label>
-              <button type="button" className={styles.originalColor} onClick={() => setBrandColor("")}>Template colours</button>
+
+          <section className={styles.controlsBar} aria-label="Customize previews">
+            <label className={styles.companyField}>
+              <span>Company name</span>
+              <input
+                type="text"
+                maxLength={60}
+                value={company}
+                placeholder="e.g. Acme Corp"
+                onChange={(event) => setCompany(event.target.value)}
+              />
+            </label>
+
+            <div className={styles.colorChips} role="group" aria-label="Preview color">
+              {COLOR_PRESETS.map((preset) => {
+                const isActive = brandColor === preset.hex;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className={styles.colorChip}
+                    aria-pressed={isActive}
+                    onClick={() => setBrandColor(preset.hex)}
+                  >
+                    <span
+                      className={styles.colorDot}
+                      style={{ backgroundColor: preset.dot }}
+                      aria-hidden="true"
+                    />
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </section>
-          <div className={styles.filters}>
-            <div className={styles.filterRow} role="group" aria-label="Filter by style">
-              <span className={styles.label}>Style</span>
-              {(["All", ...GALLERY_CATEGORIES] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={styles.chip}
-                  aria-pressed={style === value}
-                  onClick={() => setStyle(value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className={styles.count} role="status" aria-live="polite">
-            {filteredTemplates.length} of {TEMPLATES.length} templates
-          </p>
+
+          <nav className={styles.filterRow} aria-label="Filter by style">
+            {(["All", ...GALLERY_CATEGORIES] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={styles.filterPill}
+                aria-pressed={style === value}
+                onClick={() => setStyle(value)}
+              >
+                {value}
+              </button>
+            ))}
+          </nav>
         </header>
 
-        <section className={styles.templatesSection} aria-label="Invoice templates">
+        <section className={styles.gridSection} aria-label="Invoice templates">
           {filteredTemplates.length > 0 ? (
-            style === "All" ? (
-              <div className={styles.groups}>
-                {GALLERY_CATEGORIES.map((category) => {
-                  const group = filteredTemplates.filter((template) => template.style === category);
-                  if (group.length === 0) return null;
-                  return (
-                    <section key={category} className={styles.group} aria-labelledby={`group-${category}`}>
-                      <h2 id={`group-${category}`} className={styles.groupTitle}>{category}</h2>
-                      <div className={styles.grid}>{group.map(renderCard)}</div>
-                    </section>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className={styles.grid}>{filteredTemplates.map(renderCard)}</div>
-            )
+            <div className={styles.grid}>
+              {filteredTemplates.map((template) => (
+                <article key={template.id} className={styles.card}>
+                  <button
+                    type="button"
+                    className={styles.previewFrame}
+                    aria-label={`Preview ${template.name}`}
+                    onClick={(event) => openPreview(template, event.detail > 0)}
+                  >
+                    <div className={styles.previewInner}>
+                      <GalleryInvoicePreview
+                        layout={template.layout}
+                        primaryColor={brandColor || template.primary}
+                        secondaryColor={template.secondary}
+                        fontFamily={template.font}
+                        decorative
+                        data={previewData}
+                      />
+                    </div>
+                  </button>
+
+                  <div className={styles.cardFooter}>
+                    <div className={styles.cardMeta}>
+                      <span className={styles.cardName}>{template.name}</span>
+                      <span className={styles.cardStyle}>{template.style}</span>
+                    </div>
+                    <Link href={`/templates/${template.id}`} className={styles.useBtn}>
+                      Use template
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
           ) : (
             <p className={styles.empty} role="status">
-              No templates match these filters. Clear a filter to see more.
+              No templates match this style. Choose another filter to see more.
             </p>
           )}
         </section>
@@ -249,7 +221,9 @@ export default function PublicTemplateGallery() {
         aria-labelledby="template-preview-title"
         onClose={() => {
           setSelectedTemplate(null);
-          if (openedByPointer.current && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          if (openedByPointer.current && document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+          }
         }}
         onCancel={(event) => {
           event.preventDefault();
@@ -271,14 +245,14 @@ export default function PublicTemplateGallery() {
               <strong id="template-preview-title">{selectedTemplate.name}</strong>
               <div className={styles.modalActions}>
                 <Link
-                  className={styles.useTemplate}
+                  className={styles.modalPrimary}
                   href={`/templates/${selectedTemplate.id}`}
                 >
-                  Use this template
+                  Use template
                 </Link>
                 <button
                   type="button"
-                  className={styles.closeButton}
+                  className={styles.modalClose}
                   onClick={() => dialogRef.current?.close()}
                 >
                   Close
